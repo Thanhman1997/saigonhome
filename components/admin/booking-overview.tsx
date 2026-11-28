@@ -69,7 +69,6 @@ function TodayAppointments({ bookings, today }: { bookings: AdminBookingOverview
     <section aria-labelledby="today-appointments-title" className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="today-appointments-title" className="text-lg font-semibold uppercase tracking-wide text-foreground">01. TODAY&apos;S APPOINTMENTS</h2>
-        <Badge variant="secondary" className="rounded-full px-3 py-1 text-sm">Đầu tiên</Badge>
       </header>
 
       <div>
