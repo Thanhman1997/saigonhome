@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 type DailyBookingCount = { date: string; total: number }
@@ -78,22 +80,33 @@ export function AdminBookingCalendar({ month, selectedDate, today, dailyCounts }
       </section>
 
       <Card className="overflow-hidden">
-        <CardHeader className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">Lịch theo tháng</p>
-            <CardTitle className="text-2xl capitalize tracking-tight">{monthLabel}</CardTitle>
-            <p className="text-sm text-muted-foreground">Số booking tính tất cả trạng thái, ngoại trừ lịch đã hủy.</p>
+        <CardHeader className="flex flex-col gap-5 border-b border-border bg-card/70 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Lịch theo tháng</p>
+            <CardTitle className="text-3xl font-semibold capitalize tracking-tight text-foreground sm:text-4xl">{monthLabel}</CardTitle>
+            <p className="text-sm leading-relaxed text-muted-foreground">Số booking trong tháng, ngoại trừ lịch đã hủy.</p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" asChild>
-              <Link href={monthHref(previousMonth)} aria-label="Tháng trước"><ArrowLeft data-icon="inline-start" aria-hidden="true" /></Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link href={todayHref}><CalendarDays data-icon="inline-start" aria-hidden="true" />Hôm nay</Link>
-            </Button>
-            <Button variant="outline" size="icon" asChild>
-              <Link href={monthHref(nextMonth)} aria-label="Tháng sau"><ArrowRight data-icon="inline-start" aria-hidden="true" /></Link>
-            </Button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end lg:justify-end">
+            <form action="/admin/booking-calendar" method="get" className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-background/70 p-2 shadow-sm">
+              <FieldGroup className="min-w-40 gap-1">
+                <Field className="gap-1">
+                  <FieldLabel htmlFor="booking-calendar-month" className="text-xs font-medium text-muted-foreground">Chọn tháng</FieldLabel>
+                  <Input id="booking-calendar-month" name="month" type="month" required defaultValue={month} className="h-10 min-w-40 bg-background" />
+                </Field>
+              </FieldGroup>
+              <Button type="submit" className="h-10 rounded-lg px-4">Xem tháng</Button>
+            </form>
+            <nav aria-label="Điều hướng lịch tháng" className="flex w-fit items-center gap-1 rounded-xl border border-border bg-background/70 p-1.5 shadow-sm">
+              <Button variant="ghost" size="icon" className="rounded-lg" asChild>
+                <Link href={monthHref(previousMonth)} aria-label="Tháng trước"><ArrowLeft aria-hidden="true" /></Link>
+              </Button>
+              <Button variant="secondary" size="sm" className="min-h-10 rounded-lg px-3" asChild>
+                <Link href={todayHref}><CalendarDays data-icon="inline-start" aria-hidden="true" />Hôm nay</Link>
+              </Button>
+              <Button variant="ghost" size="icon" className="rounded-lg" asChild>
+                <Link href={monthHref(nextMonth)} aria-label="Tháng sau"><ArrowRight aria-hidden="true" /></Link>
+              </Button>
+            </nav>
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-5">
