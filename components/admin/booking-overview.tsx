@@ -21,7 +21,6 @@ import { formatVnd } from "@/lib/pricing"
 const PAGE_SIZE = 10
 const timeFormatter = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "short", day: "2-digit", month: "short", year: "numeric" })
-const readableTodayFormatter = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "long", day: "numeric", month: "long", year: "numeric" })
 const statusLabels: Record<string, string> = {
   pending: "Chờ xác nhận",
   confirmed: "Đã xác nhận",
@@ -63,18 +62,12 @@ function StatusBadge({ status }: { status: string }) {
 
 function TodayAppointments({ bookings, today }: { bookings: AdminBookingOverviewBooking[]; today: string }) {
   const appointments = useMemo(() => getTodayAppointments(bookings, today), [bookings, today])
-  const todayDate = new Date(`${today}T12:00:00+07:00`)
 
   return (
     <section aria-labelledby="today-appointments-title" className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="today-appointments-title" className="text-lg font-semibold uppercase tracking-wide text-foreground">01. TODAY&apos;S APPOINTMENTS</h2>
       </header>
-
-      <div>
-        <h3 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Today&apos;s Schedule</h3>
-        <p className="mt-2 text-base text-muted-foreground">Chỉ hiển thị lịch hôm nay · <span className="capitalize">{readableTodayFormatter.format(todayDate)}</span></p>
-      </div>
 
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md px-1 py-2 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
