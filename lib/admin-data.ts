@@ -18,7 +18,7 @@ import {
   questions,
   navigationSettings,
 } from "@/lib/db/schema"
-import { asc, count, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm"
 import { pendingChangeRequest } from "@/lib/booking-change-request"
 import { getYouTubeVideoId } from "@/lib/youtube"
 
@@ -90,6 +90,17 @@ export async function getAdminBookingOverviewData() {
 }
 
 export type AdminBookingOverviewBooking = Awaited<ReturnType<typeof getAdminBookingOverviewData>>[number]
+
+export async function getAdminBookingCalendarData(startDate: string, endDate: string) {
+  return db.select({ date: bookings.date, total: count() }).from(bookings)
+    .where(and(
+      gte(bookings.date, startDate),
+      lte(bookings.date, endDate),
+      ne(bookings.status, "cancelled"),
+    ))
+    .groupBy(bookings.date)
+    .orderBy(asc(bookings.date))
+}
 
 export async function getAllReviewsWithRelations() {
   const [allReviews, allTherapists, bookingRefs] = await Promise.all([
