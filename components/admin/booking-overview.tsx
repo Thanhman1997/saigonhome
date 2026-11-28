@@ -216,14 +216,14 @@ export function AdminBookingOverview({ bookings, today, now }: { bookings: Admin
         <h2 id="booking-management-summary-title" className="text-lg font-semibold uppercase tracking-wide text-foreground">02. BOOKING MANAGEMENT</h2>
         <div className="flex flex-nowrap gap-4 overflow-x-auto pb-2">
           {([
-            { value: "pending", label: "Chờ xác nhận", variant: "secondary" },
-            { value: "confirmed", label: "Đã xác nhận", variant: "default" },
-            { value: "upcoming", label: "Chưa hoàn thành", variant: "outline" },
-            { value: "completed", label: "Đã hoàn thành", variant: "default" },
-            { value: "rejected", label: "Đã từ chối", variant: "destructive" },
-          ] as const).map(({ value, label, variant }) => (
+            { value: "pending", label: "Chờ xác nhận", variant: "secondary", className: "" },
+            { value: "confirmed", label: "Đã xác nhận", variant: "default", className: "" },
+            { value: "upcoming", label: "Chưa hoàn thành", variant: "outline", className: "bg-booking-upcoming text-booking-upcoming-foreground border-booking-upcoming-border hover:bg-booking-upcoming/90" },
+            { value: "completed", label: "Đã hoàn thành", variant: "default", className: "bg-booking-completed text-booking-completed-foreground border-booking-completed-border hover:bg-booking-completed/90" },
+            { value: "rejected", label: "Đã từ chối", variant: "destructive", className: "" },
+          ] as const).map(({ value, label, variant, className: badgeClassName }) => (
             <Link key={value} href="/admin/bookings" className="group flex min-w-40 shrink-0 flex-col items-start gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-1 sm:shrink">
-              <Badge variant={variant} className="whitespace-nowrap rounded-full px-3 py-1 text-base font-medium">{label}</Badge>
+              <Badge variant={variant} className={`whitespace-nowrap rounded-full px-3 py-1 text-base font-medium ${badgeClassName ?? ""}`}>{label}</Badge>
               <span className="text-sm text-muted-foreground group-hover:text-foreground">Danh sách booking · {counts[value]}</span>
             </Link>
           ))}
