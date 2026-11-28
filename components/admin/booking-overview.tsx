@@ -215,18 +215,16 @@ export function AdminBookingOverview({ bookings, today, now }: { bookings: Admin
 
       <section aria-labelledby="booking-management-summary-title" className="flex flex-col gap-5">
         <h2 id="booking-management-summary-title" className="text-lg font-semibold uppercase tracking-wide text-foreground">02. BOOKING MANAGEMENT</h2>
-        <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+        <div className="flex flex-nowrap gap-4 overflow-x-auto pb-2">
           {([
             { value: "pending", label: "Chờ xác nhận", variant: "secondary" },
             { value: "confirmed", label: "Đã xác nhận", variant: "default" },
-            { value: "rejected", label: "Đã từ chối", variant: "destructive" },
-            { value: "upcoming", label: "Chưa thực hiện", variant: "outline" },
+            { value: "upcoming", label: "Chưa hoàn thành", variant: "outline" },
             { value: "completed", label: "Đã hoàn thành", variant: "default" },
-            ...(counts.overdue > 0 ? [{ value: "overdue" as const, label: "Quá giờ, chưa hoàn thành", variant: "destructive" as const }] : []),
-            ...(counts.cancelled > 0 ? [{ value: "cancelled" as const, label: "Đã hủy", variant: "outline" as const }] : []),
+            { value: "rejected", label: "Đã từ chối", variant: "destructive" },
           ] as const).map(({ value, label, variant }) => (
-            <Link key={value} href="/admin/bookings" className="group flex flex-col items-start gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Badge variant={variant} className="rounded-full px-3 py-1 text-base font-medium">{label}</Badge>
+            <Link key={value} href="/admin/bookings" className="group flex min-w-40 shrink-0 flex-col items-start gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-1 sm:shrink">
+              <Badge variant={variant} className="whitespace-nowrap rounded-full px-3 py-1 text-base font-medium">{label}</Badge>
               <span className="text-sm text-muted-foreground group-hover:text-foreground">Danh sách booking · {counts[value]}</span>
             </Link>
           ))}
