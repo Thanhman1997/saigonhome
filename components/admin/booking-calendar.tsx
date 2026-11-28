@@ -1,7 +1,6 @@
 import Link from "next/link"
-import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, parseISO, startOfMonth, startOfWeek, subMonths } from "date-fns"
+import { eachDayOfInterval, endOfMonth, endOfWeek, format, parseISO, startOfMonth, startOfWeek } from "date-fns"
 import { vi } from "date-fns/locale"
-import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -49,9 +48,6 @@ export function AdminBookingCalendar({ month, selectedDate, today, dailyCounts }
   }, null)
   const selectedBookings = countsByDate.get(selectedDate) ?? 0
   const selectedDateLabel = format(parseISO(`${selectedDate}T12:00:00`), "EEEE, d MMMM yyyy", { locale: vi })
-  const previousMonth = format(subMonths(monthStart, 1), "yyyy-MM")
-  const nextMonth = format(addMonths(monthStart, 1), "yyyy-MM")
-  const todayHref = `${monthHref(today.slice(0, 7))}&day=${today}`
 
   return (
     <div className="flex flex-col gap-6">
@@ -96,17 +92,6 @@ export function AdminBookingCalendar({ month, selectedDate, today, dailyCounts }
               </FieldGroup>
               <Button type="submit" className="h-10 rounded-lg px-4">Xem tháng</Button>
             </form>
-            <nav aria-label="Điều hướng lịch tháng" className="flex w-fit items-center gap-1 rounded-xl border border-border bg-background/70 p-1.5 shadow-sm">
-              <Button variant="ghost" size="icon" className="rounded-lg" asChild>
-                <Link href={monthHref(previousMonth)} aria-label="Tháng trước"><ArrowLeft aria-hidden="true" /></Link>
-              </Button>
-              <Button variant="secondary" size="sm" className="min-h-10 rounded-lg px-3" asChild>
-                <Link href={todayHref}><CalendarDays data-icon="inline-start" aria-hidden="true" />Hôm nay</Link>
-              </Button>
-              <Button variant="ghost" size="icon" className="rounded-lg" asChild>
-                <Link href={monthHref(nextMonth)} aria-label="Tháng sau"><ArrowRight aria-hidden="true" /></Link>
-              </Button>
-            </nav>
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-5">
