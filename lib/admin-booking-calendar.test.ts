@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getAdminBookingMonthRange, getAdminBookingCalendarSelection, isValidAdminBookingMonth } from "@/lib/admin-booking-calendar"
+import { getAdminBookingMonthFromSelection, getAdminBookingMonthRange, getAdminBookingCalendarSelection, isValidAdminBookingMonth } from "@/lib/admin-booking-calendar"
 
 describe("admin booking calendar date handling", () => {
   it("accepts a valid month and rejects malformed or out-of-range months", () => {
@@ -7,6 +7,14 @@ describe("admin booking calendar date handling", () => {
     expect(isValidAdminBookingMonth("2026-13")).toBe(false)
     expect(isValidAdminBookingMonth("26-11")).toBe(false)
     expect(isValidAdminBookingMonth("1899-12")).toBe(false)
+  })
+
+  it("combines the selected year and month into a valid calendar month", () => {
+    expect(getAdminBookingMonthFromSelection("11", "2026")).toBe("2026-11")
+    expect(getAdminBookingMonthFromSelection("2", "2024")).toBe("2024-02")
+    expect(getAdminBookingMonthFromSelection("13", "2026")).toBeUndefined()
+    expect(getAdminBookingMonthFromSelection("11", "1899")).toBeUndefined()
+    expect(getAdminBookingMonthFromSelection(undefined, "2026")).toBeUndefined()
   })
 
   it("returns inclusive bounds for the requested month, including leap years", () => {

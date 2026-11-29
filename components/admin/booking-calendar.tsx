@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 type DailyBookingCount = { date: string; total: number }
@@ -27,6 +26,13 @@ const weekdays = [
   { short: "CN", full: "Chủ nhật" },
 ]
 
+const calendarMonths = Array.from({ length: 12 }, (_, index) => ({
+  value: String(index + 1).padStart(2, "0"),
+  label: `Tháng ${index + 1}`,
+}))
+
+const calendarSelectClassName = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none transition focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+
 function monthHref(month: string) {
   return `/admin/booking-calendar?month=${month}`
 }
@@ -39,6 +45,10 @@ export function AdminBookingCalendar({ month, selectedDate, today, dailyCounts }
     end: endOfWeek(monthEnd, { weekStartsOn: 1 }),
   })
   const monthLabel = format(monthStart, "LLLL yyyy", { locale: vi })
+  const selectedMonth = month.slice(5, 7)
+  const selectedYear = Number(month.slice(0, 4))
+  const currentYear = Number(today.slice(0, 4))
+  const calendarYears = [...new Set([...Array.from({ length: 21 }, (_, index) => currentYear - 10 + index), selectedYear])].sort((first, second) => first - second)
   const countsByDate = new Map(dailyCounts.map(({ date, total }) => [date, total]))
   const totalBookings = dailyCounts.reduce((total, entry) => total + entry.total, 0)
   const daysWithBookings = dailyCounts.filter((entry) => entry.total > 0).length
@@ -83,14 +93,22 @@ export function AdminBookingCalendar({ month, selectedDate, today, dailyCounts }
             <p className="text-sm leading-relaxed text-muted-foreground">Số booking trong tháng, ngoại trừ lịch đã hủy.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end lg:justify-end">
-            <form action="/admin/booking-calendar" method="get" className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-background/70 p-2 shadow-sm">
-              <FieldGroup className="min-w-40 gap-1">
-                <Field className="gap-1">
-                  <FieldLabel htmlFor="booking-calendar-month" className="text-xs font-medium text-muted-foreground">Chọn tháng</FieldLabel>
-                  <Input id="booking-calendar-month" name="month" type="month" required defaultValue={month} className="h-10 min-w-40 bg-background" />
+            <form action="/admin/booking-calendar" method="get" className="flex flex-col gap-3 rounded-xl border border-border bg-background/70 p-3 shadow-sm sm:flex-row sm:items-end">
+              <FieldGroup className="grid flex-1 grid-cols-2 gap-3">
+                <Field className="min-w-0 gap-1.5">
+                  <FieldLabel htmlFor="booking-calendar-month" className="text-xs font-medium text-muted-foreground">Tháng</FieldLabel>
+                  <select id="booking-calendar-month" name="calendarMonth" required defaultValue={selectedMonth} className={calendarSelectClassName}>
+                    {calendarMonths.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </Field>
+                <Field className="min-w-0 gap-1.5">
+                  <FieldLabel htmlFor="booking-calendar-year" className="text-xs font-medium text-muted-foreground">Năm</FieldLabel>
+                  <select id="booking-calendar-year" name="calendarYear" required defaultValue={String(selectedYear)} className={calendarSelectClassName}>
+                    {calendarYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                  </select>
                 </Field>
               </FieldGroup>
-              <Button type="submit" className="h-10 rounded-lg px-4">Xem tháng</Button>
+              <Button type="submit" className="h-10 shrink-0 rounded-lg px-4 sm:w-auto">Xem tháng</Button>
             </form>
           </div>
         </CardHeader>

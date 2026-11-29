@@ -7,6 +7,14 @@ export function isValidAdminBookingMonth(value: unknown): value is string {
   return Boolean(match && Number(match[1]) >= 1900)
 }
 
+export function getAdminBookingMonthFromSelection(monthValue: unknown, yearValue: unknown) {
+  if (typeof monthValue !== "string" || !/^(0?[1-9]|1[0-2])$/.test(monthValue)) return undefined
+  if (typeof yearValue !== "string" || !/^\d{4}$/.test(yearValue)) return undefined
+
+  const month = `${yearValue}-${monthValue.padStart(2, "0")}`
+  return isValidAdminBookingMonth(month) ? month : undefined
+}
+
 export function getAdminBookingMonthRange(month: string) {
   if (!isValidAdminBookingMonth(month)) throw new Error("Invalid booking calendar month")
 

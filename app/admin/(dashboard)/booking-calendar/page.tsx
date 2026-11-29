@@ -1,6 +1,6 @@
 import { AdminBookingCalendar } from "@/components/admin/booking-calendar"
 import { getAdminBookingCalendarData } from "@/lib/admin-data"
-import { getAdminBookingMonthRange, getAdminBookingCalendarSelection, isValidAdminBookingMonth } from "@/lib/admin-booking-calendar"
+import { getAdminBookingMonthFromSelection, getAdminBookingMonthRange, getAdminBookingCalendarSelection, isValidAdminBookingMonth } from "@/lib/admin-booking-calendar"
 
 export const metadata = { title: "Lịch booking theo tháng | Admin" }
 
@@ -22,7 +22,10 @@ export default async function AdminBookingCalendarPage({
 }) {
   const today = vietnamDateFormatter.format(new Date())
   const params = await searchParams
-  const requestedMonth = firstValue(params.month)
+  const requestedMonth = getAdminBookingMonthFromSelection(
+    firstValue(params.calendarMonth),
+    firstValue(params.calendarYear),
+  ) ?? firstValue(params.month)
   const month = isValidAdminBookingMonth(requestedMonth) ? requestedMonth : today.slice(0, 7)
   const { startDate, endDate } = getAdminBookingMonthRange(month)
   const selectedDate = getAdminBookingCalendarSelection(month, firstValue(params.day), today)
