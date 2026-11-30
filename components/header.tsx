@@ -1,7 +1,9 @@
 "use client"
 
-import { useEffect, useState, type MouseEvent } from "react"
+import { useEffect, useState, type CSSProperties, type MouseEvent } from "react"
 import Image from "next/image"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { Menu, X } from "lucide-react"
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { pickLocalized, useLanguage } from "@/lib/i18n/language-provider"
@@ -11,15 +13,8 @@ type NavigationSetting = { menuKey: string; labelEn: string; labelVi: string; la
 export function Header({ navigationSettings = [] }: { navigationSettings?: NavigationSetting[] }) {
   const [open, setOpen] = useState(false)
   const { locale, t } = useLanguage()
-  const [pathname, setPathname] = useState("/")
+  const pathname = usePathname()
   const [activeSection, setActiveSection] = useState("")
-
-  useEffect(() => {
-    const syncPathname = () => setPathname(window.location.pathname)
-    syncPathname()
-    window.addEventListener("popstate", syncPathname)
-    return () => window.removeEventListener("popstate", syncPathname)
-  }, [])
 
   useEffect(() => {
     if (pathname !== "/") return
@@ -48,10 +43,23 @@ export function Header({ navigationSettings = [] }: { navigationSettings?: Navig
     if (target) {
       const headerOffset = 96
       const top = target.getBoundingClientRect().top + window.scrollY - headerOffset
-      window.scrollTo({ top, behavior: "auto" })
+      window.scrollTo({ top, behavior: "instant" })
     }
     setOpen(false)
     setActiveSection(href === "#top" ? "home" : href.slice(1))
+  }
+
+  const renderNavigationItem = (link: (typeof links)[number], className: string, style: CSSProperties) => {
+    const href = resolveHref(link.href)
+    const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+      handleHashNavigation(event, href)
+      setOpen(false)
+    }
+    const props = { href, onClick, className, style }
+
+    return href.startsWith("/") && !href.startsWith("//")
+      ? <Link key={link.menuKey} {...props}>{link.label}</Link>
+      : <a key={link.menuKey} {...props}>{link.label}</a>
   }
 
   const defaultLinks: NavigationSetting[] = [
@@ -76,16 +84,10 @@ export function Header({ navigationSettings = [] }: { navigationSettings?: Navig
           <Image src="/images/lotus-wellness-logo.png" alt="Lotus Wellness Massage" width={150} height={112} priority className="h-14 max-w-[44vw] w-auto object-contain mix-blend-multiply sm:h-16 sm:max-w-none lg:h-24" />
         </a>
         <nav className="hidden items-center gap-5 lg:flex xl:gap-7" aria-label="Primary navigation">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={resolveHref(link.href)}
-              onClick={(event) => handleHashNavigation(event, resolveHref(link.href))}
-              className={`relative tracking-[0.08em] transition-colors ${locale === "en" || locale === "vi" ? "uppercase" : ""} ${isActive(link) ? "text-accent after:absolute after:-bottom-3 after:left-0 after:h-0.5 after:w-7 after:bg-accent" : "text-foreground/80"}`}
-              style={{ fontFamily: locale === "ko" ? '"Spoqa Han Sans Neo", "Noto Sans KR", sans-serif' : locale === "en" || locale === "vi" ? '"Palatino Linotype", Palatino, Georgia, serif' : link.fontFamily === "inherit" ? undefined : link.fontFamily, fontSize: locale === "vi" ? "1.15rem" : locale === "en" ? "1.15rem" : locale === "ko" ? "1.5rem" : (link.fontSize === "lg" ? "2.25rem" : link.fontSize === "md" ? "2rem" : "1.5rem"), fontWeight: locale === "ko" ? 600 : 500, color: isActive(link) ? "var(--accent)" : link.textColor === "inherit" ? undefined : link.textColor }}
-            >
-              {link.label}
-            </a>
+          {links.map((link) => renderNavigationItem(
+            link,
+            `relative tracking-[0.08em] transition-colors ${locale === "en" || locale === "vi" ? "uppercase" : ""} ${isActive(link) ? "text-accent after:absolute after:-bottom-3 after:left-0 after:h-0.5 after:w-7 after:bg-accent" : "text-foreground/80"}`,
+            { fontFamily: locale === "ko" ? '"Spoqa Han Sans Neo", "Noto Sans KR", sans-serif' : locale === "en" || locale === "vi" ? '"Palatino Linotype", Palatino, Georgia, serif' : link.fontFamily === "inherit" ? undefined : link.fontFamily, fontSize: locale === "vi" ? "1.15rem" : locale === "en" ? "1.15rem" : locale === "ko" ? "1.5rem" : (link.fontSize === "lg" ? "2.25rem" : link.fontSize === "md" ? "2rem" : "1.5rem"), fontWeight: locale === "ko" ? 600 : 500, color: isActive(link) ? "var(--accent)" : link.textColor === "inherit" ? undefined : link.textColor },
           ))}
         </nav>
         <div className="flex min-w-0 items-center lg:hidden">
@@ -107,11 +109,11 @@ export function Header({ navigationSettings = [] }: { navigationSettings?: Navig
       {open && (
         <nav id="mobile-menu" className="border-t border-border bg-card px-5 py-6 lg:hidden" aria-label="Mobile navigation">
           <div className="flex flex-col gap-5">
-            {links.map((link) => (
-              <a key={link.href} href={resolveHref(link.href)} onClick={(event) => { handleHashNavigation(event, resolveHref(link.href)); if (!event.defaultPrevented) setOpen(false) }} className={`font-serif text-4xl font-bold ${locale === "en" ? "uppercase" : ""} ${isActive(link) ? "text-accent" : "text-foreground"}`} style={{ fontFamily: link.fontFamily === "inherit" ? undefined : link.fontFamily, fontSize: locale === "vi" ? (link.fontSize === "lg" ? "2.2rem" : link.fontSize === "md" ? "1.9rem" : "1.6rem") : locale === "en" ? (link.fontSize === "lg" ? "2.7rem" : link.fontSize === "md" ? "2.25rem" : "1.8rem") : (link.fontSize === "lg" ? "3rem" : link.fontSize === "md" ? "2.5rem" : "2rem"), fontWeight: 800, color: isActive(link) || link.textColor === "inherit" ? undefined : link.textColor }}>
-                {link.label}
-              </a>
-            ))}
+            {links.map((link) => renderNavigationItem(
+            link,
+            `font-serif text-4xl font-bold ${locale === "en" ? "uppercase" : ""} ${isActive(link) ? "text-accent" : "text-foreground"}`,
+            { fontFamily: link.fontFamily === "inherit" ? undefined : link.fontFamily, fontSize: locale === "vi" ? (link.fontSize === "lg" ? "2.2rem" : link.fontSize === "md" ? "1.9rem" : "1.6rem") : locale === "en" ? (link.fontSize === "lg" ? "2.7rem" : link.fontSize === "md" ? "2.25rem" : "1.8rem") : (link.fontSize === "lg" ? "3rem" : link.fontSize === "md" ? "2.5rem" : "2rem"), fontWeight: 800, color: isActive(link) || link.textColor === "inherit" ? undefined : link.textColor },
+          ))}
           </div>
         </nav>
       )}
