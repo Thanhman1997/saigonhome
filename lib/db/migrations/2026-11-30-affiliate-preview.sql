@@ -192,7 +192,7 @@ BEGIN
   ELSIF current_commission_status IN ('pending', 'approved')
     AND (
       NEW.status IN ('cancelled', 'rejected')
-      OR NEW.payment_status IN ('REFUNDED', 'FAILED')
+      OR NEW.payment_status IN ('REFUNDED', 'FAILED', 'PAYMENT_FAILED', 'CANCELLED')
       OR (
         current_commission_status = 'approved'
         AND (NEW.status <> 'completed' OR NEW.payment_status <> 'PAID')
@@ -202,7 +202,7 @@ BEGIN
   ELSIF current_commission_status = 'paid'
     AND (
       (NEW.status IN ('cancelled', 'rejected') AND OLD.status NOT IN ('cancelled', 'rejected'))
-      OR (NEW.payment_status IN ('REFUNDED', 'FAILED') AND OLD.payment_status NOT IN ('REFUNDED', 'FAILED'))
+      OR (NEW.payment_status IN ('REFUNDED', 'FAILED', 'PAYMENT_FAILED', 'CANCELLED') AND OLD.payment_status NOT IN ('REFUNDED', 'FAILED', 'PAYMENT_FAILED', 'CANCELLED'))
     ) THEN
     INSERT INTO public.affiliate_commission_events (commission_id, previous_status, next_status, actor_type, note, details)
       SELECT id, 'paid', 'paid', 'system', 'Paid commission requires manual review after booking cancellation or refund.',

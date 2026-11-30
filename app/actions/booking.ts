@@ -1,8 +1,12 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { bookings, services, serviceDurations, therapists, bookingSettings } from "@/lib/db/schema"
 import { and, eq } from "drizzle-orm"
+import { cookies } from "next/headers"
+import { affiliateAuditLogs, affiliateCommissionEvents, affiliateCommissions, affiliateLinks, affiliatePartners, affiliateReferrals, bookingSettings, bookings, serviceDurations, services, therapists } from "@/lib/db/schema"
+import { AFFILIATE_REFERRAL_COOKIE } from "@/lib/affiliate-tracking"
+import { verifyAffiliateReferralCookie } from "@/lib/affiliate-security"
+import { calculateAffiliateCommission } from "@/lib/affiliate-commission"
 import { getGroupDiscountRate, getGroupDiscountLabel, DEFAULT_DISCOUNT_RATES, type DiscountRates } from "@/lib/pricing"
 import { randomInt } from "node:crypto"
 import { issueBookingToken } from "@/lib/booking-management-token"
@@ -197,6 +201,12 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
 
     const access = issueBookingToken()
     const emailConfirmation = issueBookingConfirmationToken()
+    let affiliateAttribution: ReturnType<typeof verifyAffiliateReferralCookie> = null
+    try {
+      affiliateAttribution = verifyAffiliateReferralCookie((await cookies()).get(AFFILIATE_REFERRAL_COOKIE)?.value)
+    } catch {
+      affiliateAttribution = null
+    }
     const save = () => db.transaction(async (tx) => {
       await lockBookingSchedule(tx)
       if (submissionKey) {
@@ -236,6 +246,63 @@ export async function createBooking(input: CreateBookingInput): Promise<CreateBo
         startAt,
         endAt,
       }).returning({ id: bookings.id, email: bookings.email })
+
+      if (created && affiliateAttribution) {
+        const [attribution] = await tx.select({
+          partnerId: affiliatePartners.id,
+          linkId: affiliateLinks.id,
+          commissionRate: affiliatePartners.commissionRate,
+        }).from(affiliatePartners)
+          .innerJoin(affiliateLinks, eq(affiliateLinks.partnerId, affiliatePartners.id))
+          .where(and(
+            eq(affiliatePartners.id, affiliateAttribution.partnerId),
+            eq(affiliateLinks.id, affiliateAttribution.linkId),
+            eq(affiliatePartners.status, "active"),
+            eq(affiliatePartners.role, "AFFILIATE_PARTNER"),
+            eq(affiliateLinks.active, true),
+          ))
+          .limit(1)
+
+        if (attribution) {
+          const [referral] = await tx.insert(affiliateReferrals).values({
+            bookingId: created.id,
+            partnerId: attribution.partnerId,
+            linkId: attribution.linkId,
+            expiresAt: new Date(affiliateAttribution.expiresAt),
+            source: "first_party_cookie",
+          }).returning({ id: affiliateReferrals.id })
+          const commissionRate = Number(attribution.commissionRate)
+          // Base commissions on the final customer total after discounts, not the undiscounted catalog price.
+          const commissionAmountVnd = calculateAffiliateCommission(totalVnd, commissionRate)
+          const [commission] = await tx.insert(affiliateCommissions).values({
+            referralId: referral.id,
+            bookingId: created.id,
+            partnerId: attribution.partnerId,
+            baseAmountVnd: totalVnd,
+            commissionRate: String(commissionRate),
+            commissionAmountVnd,
+            status: "pending",
+          }).returning({ id: affiliateCommissions.id })
+          await tx.insert(affiliateCommissionEvents).values({
+            commissionId: commission.id,
+            previousStatus: null,
+            nextStatus: "pending",
+            actorType: "system",
+            actorIdentifier: "booking-created",
+            note: "Commission created and awaits booking completion and payment confirmation.",
+          })
+          await tx.insert(affiliateAuditLogs).values({
+            actorType: "system",
+            actorIdentifier: "booking-created",
+            subjectPartnerId: attribution.partnerId,
+            action: "referral_attributed",
+            entityType: "referral",
+            entityId: referral.id,
+            details: { bookingId: created.id, commissionId: commission.id },
+          })
+        }
+      }
+
       return { kind: "created", booking: created } as const
     })
     let saved: Awaited<ReturnType<typeof save>> | null = null
