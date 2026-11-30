@@ -10,7 +10,7 @@ import { getNavigationSettings } from "@/lib/admin-data"
 
 export const metadata: Metadata = {
   title: "Booking | Mobile Massage in Ho Chi Minh City",
-  description: "Choose a Lotus Wellness massage, book a therapist, or find out how to manage your existing appointment.",
+  description: "Explore Lotus Wellness massage services, compare prices and durations, and book an appointment in Ho Chi Minh City.",
   alternates: { canonical: "/booking" },
 }
 
