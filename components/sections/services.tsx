@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useLanguage, pickLocalized } from "@/lib/i18n/language-provider"
+import { localizePath } from "@/lib/i18n/routes"
 import { useBooking, type ServiceWithDurations } from "@/lib/booking-context"
 function formatServicePrice(priceVnd: number, locale: "en" | "ko" | "vi") {
   const price = new Intl.NumberFormat("en-US").format(priceVnd).replaceAll(",", " ")
@@ -99,7 +100,7 @@ export function ServicesSection({ services, featured = services.slice(0, 3), ful
                     <div className="mt-3 flex flex-col gap-1.5 border-t border-border pt-3">
                       {service.durations.map((d) => <div key={d.id} className={`${luxuryFont} grid grid-cols-[6.5rem_1fr] items-baseline gap-3 text-xl leading-snug`}><span className="font-medium text-muted-foreground">{d.minutes} {locale === "en" ? "mins" : locale === "ko" ? "분" : "phút"}</span><span className="font-bold tracking-wide text-foreground">{formatServicePrice(d.priceVnd, locale)}</span></div>)}
                     </div>
-                    <Link href={`/services/${service.slug}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{detailsLabel}</Link>
+                    <Link href={localizePath(`/services/${service.slug}`, locale)} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{detailsLabel}</Link>
                   </div>
                 </div>
                 <BookingCtaButton onClick={() => openBooking({ serviceId: service.id, durationMinutes: service.durations[0]?.minutes ?? null })} className="mt-3 self-center">{t.services.book}</BookingCtaButton>

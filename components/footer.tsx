@@ -1,6 +1,7 @@
 "use client"
 
 import { useLanguage } from "@/lib/i18n/language-provider"
+import { localizePath } from "@/lib/i18n/routes"
 import { getContactInfo } from "@/lib/data"
 
 type ContactInfo = Awaited<ReturnType<typeof getContactInfo>>
@@ -21,6 +22,8 @@ export function Footer({ contactInfo }: { contactInfo: ContactInfo }) {
       note: "We are always ready to\ncare for you.",
       serviceLinks: ["Thai Massage", "Aroma Massage", "Vietnamese Massage", "Full Body Massage", "Recovery Massage"],
       aboutLinks: ["About Us", "Therapists", "Reviews", "FAQ"],
+      privacy: "Privacy Policy",
+      terms: "Terms of Service",
     },
     vi: {
       services: "DỊCH VỤ",
@@ -33,6 +36,8 @@ export function Footer({ contactInfo }: { contactInfo: ContactInfo }) {
       note: "Chúng tôi luôn sẵn sàng\nchăm sóc bạn.",
       serviceLinks: ["Massage Thái", "Massage tinh dầu", "Massage Việt Nam", "Massage toàn thân", "Massage phục hồi"],
       aboutLinks: ["Về chúng tôi", "Chuyên viên", "Đánh giá", "FAQ"],
+      privacy: "Chính sách quyền riêng tư",
+      terms: "Điều khoản dịch vụ",
     },
     ko: {
       services: "서비스",
@@ -45,6 +50,8 @@ export function Footer({ contactInfo }: { contactInfo: ContactInfo }) {
       note: "언제나 고객님을\n돌볼 준비가 되어 있습니다.",
       serviceLinks: ["타이 마사지", "아로마 마사지", "베트남 마사지", "전신 마사지", "회복 마사지"],
       aboutLinks: ["브랜드 소개", "테라피스트", "후기", "FAQ"],
+      privacy: "개인정보 처리방침",
+      terms: "서비스 이용약관",
     },
   }[locale]
 
@@ -54,13 +61,13 @@ export function Footer({ contactInfo }: { contactInfo: ContactInfo }) {
         <div className="min-w-0 text-left">
           <h2 className="text-base font-medium leading-6 tracking-normal text-guiding-pink">{footerCopy.about}</h2>
           <nav className="mt-4 flex flex-col items-start gap-1.5 text-left text-lg font-normal leading-7 text-foreground" aria-label="About navigation">
-            {footerCopy.aboutLinks.map((label, index) => <a key={label} href={["#about", "#experts", "/reviews", "#faq"][index]} className="transition-colors hover:text-guiding-pink">{label}</a>)}
+            {footerCopy.aboutLinks.map((label, index) => <a key={label} href={localizePath(["/#about", "/#experts", "/reviews", "/#faq"][index], locale)} className="transition-colors hover:text-guiding-pink">{label}</a>)}
           </nav>
         </div>
         <div className="min-w-0 text-left">
           <h2 className="text-base font-medium leading-6 tracking-normal text-guiding-pink">{footerCopy.services}</h2>
           <nav className="mt-4 flex flex-col items-start gap-1.5 text-left text-lg font-normal leading-7 text-foreground" aria-label="Services navigation">
-            {footerCopy.serviceLinks.map((label) => <a key={label} href="#services" className="transition-colors hover:text-guiding-pink">{label}</a>)}
+            {footerCopy.serviceLinks.map((label) => <a key={label} href={localizePath("/services", locale)} className="transition-colors hover:text-guiding-pink">{label}</a>)}
           </nav>
         </div>
         <div className="min-w-0 text-left text-foreground">
@@ -80,7 +87,7 @@ export function Footer({ contactInfo }: { contactInfo: ContactInfo }) {
       </div>
       <div className="mx-auto mt-10 flex max-w-6xl flex-col gap-4 border-t border-border/70 pt-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between lg:pr-40">
         <p>Lotus Wellness Massage · Professional care delivered to you</p>
-        <div className="flex gap-5"><a href="/privacy" className="transition-colors hover:text-guiding-pink">Privacy Policy</a><a href="/terms" className="transition-colors hover:text-guiding-pink">Terms of Service</a></div>
+        <div className="flex gap-5"><a href={localizePath("/privacy", locale)} className="transition-colors hover:text-guiding-pink">{footerCopy.privacy}</a><a href={localizePath("/terms", locale)} className="transition-colors hover:text-guiding-pink">{footerCopy.terms}</a></div>
       </div>
     </footer>
   )

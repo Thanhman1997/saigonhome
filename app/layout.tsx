@@ -1,6 +1,6 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import "@fontsource-variable/dm-sans"
 import "@fontsource-variable/cormorant-garamond"
 import "@fontsource-variable/jetbrains-mono"
@@ -13,13 +13,14 @@ import "@fontsource-variable/inter"
 import { SiteAnalytics } from "@/components/site-analytics"
 import { LanguageProvider } from "@/lib/i18n/language-provider"
 import { getLayoutSiteData } from "@/lib/data"
-import { getSiteUrl } from "@/lib/site-url"
+import { getCanonicalSiteUrl } from "@/lib/site-url"
+import { getLanguageAlternates } from "@/lib/seo-metadata"
 import { buildDesignTokenCss, DESIGN_PRESETS, FONT_OPTIONS } from "@/lib/design-tokens"
 import "@fontsource-variable/noto-sans-kr"
 import "@fontsource-variable/noto-serif-kr"
 import "./globals.css"
 
-const siteUrl = getSiteUrl()
+const siteUrl = getCanonicalSiteUrl()
 
 const SECTION_HEADING_SIZES: Record<string, string> = {
   inherit: "inherit",
@@ -57,35 +58,42 @@ function getSectionFont(value: string, fallback: string) {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Lotus Wellness — Mobile Massage, Delivered to Your Door",
+    default: "Mobile Massage in Ho Chi Minh City | Lotus Wellness",
     template: "%s | Lotus Wellness",
   },
   description:
-    "Professional mobile massage brought to your hotel room, apartment, or residence in Ho Chi Minh City. Book vetted therapists, view transparent pricing, and choose your preferred time — in English, Korean, or Vietnamese.",
+    "Book professional in-room massage in Ho Chi Minh City. Lotus Wellness brings experienced therapists to hotels, apartments, and homes with clear pricing and convenient online booking.",
   keywords: [
     "mobile massage Ho Chi Minh City",
     "hotel massage Saigon",
     "massage booking Vietnam",
     "in-room massage HCMC",
+    "home massage Ho Chi Minh City",
+    "massage tận nơi TP.HCM",
+    "massage tại nhà TPHCM",
+    "massage khách sạn Sài Gòn",
+    "호치민 출장 마사지",
+    "호치민 호텔 마사지",
     "Lotus Wellness",
   ],
-  alternates: { canonical: "/" },
+  alternates: getLanguageAlternates("/", "en"),
   icons: { apple: "/apple-icon.png", icon: "/icon.svg" },
   openGraph: {
-    title: "Lotus Wellness — Mobile Massage, Delivered to Your Door",
-    description: "Excellence, convenience, affordability, and privacy — professional massage wherever you are.",
+    title: "Mobile Massage in Ho Chi Minh City | Lotus Wellness",
+    description: "Professional in-room massage delivered to hotels, apartments, and homes across Ho Chi Minh City.",
     url: siteUrl,
     siteName: "Lotus Wellness",
     type: "website",
     locale: "en_US",
-    images: [{ url: "/images/hero.jpg", width: 1200, height: 630, alt: "Lotus Wellness mobile massage" }],
+    images: [{ url: "/images/hero.jpg", width: 1200, height: 630, alt: "Professional mobile massage in Ho Chi Minh City by Lotus Wellness" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Lotus Wellness — Mobile Massage, Delivered to Your Door",
-    description: "Professional mobile massage in Ho Chi Minh City.",
+    title: "Mobile Massage in Ho Chi Minh City | Lotus Wellness",
+    description: "Professional in-room massage delivered across Ho Chi Minh City.",
     images: ["/images/hero.jpg"],
   },
+  ...(process.env.VERCEL_ENV === "preview" ? { robots: { index: false, follow: false, googleBot: { index: false, follow: false } } } : {}),
   generator: "v0.app",
 }
 
@@ -100,10 +108,12 @@ export async function generateViewport(): Promise<Viewport> {
 export const dynamic = "force-dynamic"
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const cookieStore = await cookies()
+  const [requestHeaders, cookieStore] = await Promise.all([headers(), cookies()])
+  const routeLocale = requestHeaders.get("x-lotus-locale")
   const savedLocale = cookieStore.get("lotus-wellness-locale")?.value
   const { defaultLocale: databaseLocale, designSettings, sectionStyles, contactInfo } = await getLayoutSiteData()
-  const defaultLocale = savedLocale === "en" || savedLocale === "vi" || savedLocale === "ko" ? savedLocale : databaseLocale
+  const sessionLocale = savedLocale === "en" || savedLocale === "vi" || savedLocale === "ko" ? savedLocale : databaseLocale
+  const defaultLocale = routeLocale === "vi" || routeLocale === "ko" ? routeLocale : routeLocale === "session" ? sessionLocale : "en"
   // Keep the public Lotus experience aligned with the approved reference preset.
   // Legacy database rows may contain the previous muted palette and make the page appear broken.
   const activeDesign = designSettings?.presetKey === "lotus-premium" ? DESIGN_PRESETS[0].values : (designSettings ?? DESIGN_PRESETS[0].values)
@@ -129,7 +139,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <style id="design-tokens" dangerouslySetInnerHTML={{ __html: designTokenCss }} />
         <style id="section-styles" dangerouslySetInnerHTML={{ __html: sectionStyleCss }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([
-          { "@context": "https://schema.org", "@type": "WebSite", name: "Lotus Wellness", url: siteUrl },
+          { "@context": "https://schema.org", "@type": "WebSite", name: "Lotus Wellness", url: siteUrl, inLanguage: ["en", "vi", "ko"] },
           {
           "@context": "https://schema.org",
           "@type": "HealthAndBeautyBusiness",
@@ -138,7 +148,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           image: `${siteUrl}/images/hero.jpg`,
           ...(contactInfo?.phone ? { telephone: contactInfo.phone } : {}),
           ...(contactInfo?.addressEn ? { address: { "@type": "PostalAddress", streetAddress: contactInfo.addressEn, addressCountry: "VN" } } : {}),
-          areaServed: "Ho Chi Minh City",
+          description: "Professional mobile massage delivered to hotels, apartments, and homes in Ho Chi Minh City.",
+          inLanguage: ["en", "vi", "ko"],
+          areaServed: { "@type": "City", name: "Ho Chi Minh City" },
           priceRange: "$$",
           }
         ]) }} />

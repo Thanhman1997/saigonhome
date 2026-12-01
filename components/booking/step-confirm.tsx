@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { BookingActionButton } from "./booking-action-button"
 import { useBooking } from "@/lib/booking-context"
 import { useLanguage, pickLocalized } from "@/lib/i18n/language-provider"
+import { localizePath } from "@/lib/i18n/routes"
 import { formatVnd, getGroupDiscountRate } from "@/lib/pricing"
 import { createBooking, type BookingReceipt } from "@/app/actions/booking"
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/payments/methods"
@@ -106,7 +107,7 @@ export function StepConfirm({
         <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{bookingResult.managementEmailSent
           ? { en: "Check your inbox or spam folder for the private link to manage this appointment.", vi: "Kiểm tra hộp thư hoặc thư rác để mở liên kết riêng quản lý lịch này.", ko: "예약 관리를 위한 전용 링크는 받은 편지함 또는 스팸 편지함에서 확인하세요." }[locale]
           : { en: "Your request was saved, but we couldn’t send the management email. Contact Lotus Wellness with the reference above.", vi: "Đã lưu yêu cầu nhưng chưa gửi được email quản lý. Vui lòng liên hệ Lotus Wellness và cung cấp mã lịch hẹn trên.", ko: "예약 요청은 저장되었지만 관리 이메일을 보내지 못했습니다. 위 예약 번호로 문의해 주세요." }[locale]}</p>
-        <Link href="/booking#manage" onClick={closeBooking} className="text-sm font-semibold text-foreground underline underline-offset-4">{{ en: "Booking management help", vi: "Hướng dẫn quản lý lịch hẹn", ko: "예약 관리 안내" }[locale]}</Link>
+        <Link href={localizePath("/booking#manage", locale)} onClick={closeBooking} className="text-sm font-semibold text-foreground underline underline-offset-4">{{ en: "Booking management help", vi: "Hướng dẫn quản lý lịch hẹn", ko: "예약 관리 안내" }[locale]}</Link>
       </div>
     )
   }

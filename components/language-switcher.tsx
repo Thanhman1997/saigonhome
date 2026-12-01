@@ -6,9 +6,13 @@ import { useLanguage } from "@/lib/i18n/language-provider"
 import { locales, type Locale } from "@/lib/i18n/dictionary"
 import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { localizePath } from "@/lib/i18n/routes"
 
 export function LanguageSwitcher({ className }: { className?: string }) {
   const { locale, setLocale } = useLanguage()
+  const pathname = usePathname()
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const active = locales.find((item) => item.code === locale) ?? locales[0]
@@ -28,6 +32,9 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   function choose(nextLocale: Locale) {
     setLocale(nextLocale)
     setOpen(false)
+    if (nextLocale === locale) return
+    const nextPath = localizePath(pathname || "/", nextLocale)
+    router.push(`${nextPath}${window.location.search}${window.location.hash}`)
   }
 
   return (

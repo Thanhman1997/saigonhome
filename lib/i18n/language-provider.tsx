@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { dictionary, type Locale, type Dictionary } from "./dictionary"
 
 type LanguageContextValue = {
@@ -25,11 +25,17 @@ export function LanguageProvider({
   children: ReactNode
   defaultLocale?: Locale
 }) {
+  const parentLanguage = useContext(LanguageContext)
   const [locale, setLocaleState] = useState<Locale>(defaultLocale)
+
+  useEffect(() => {
+    document.documentElement.lang = locale
+  }, [locale])
 
   function setLocale(next: Locale) {
     setLocaleState(next)
     document.cookie = `${LOCALE_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`
+    parentLanguage.setLocale(next)
   }
 
   return (

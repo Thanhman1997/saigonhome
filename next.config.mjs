@@ -30,6 +30,7 @@ const nextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           // Report-only until the policy has been observed in production without violations.
           { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicy },
+          ...(process.env.VERCEL_ENV === "preview" ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
         ],
       },
     ]

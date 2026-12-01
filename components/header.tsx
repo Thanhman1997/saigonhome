@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation"
 import { Menu, X } from "lucide-react"
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { pickLocalized, useLanguage } from "@/lib/i18n/language-provider"
+import { isLocalizedHomePath, localizePath, stripLocalePrefix } from "@/lib/i18n/routes"
 
 type NavigationSetting = { menuKey: string; labelEn: string; labelVi: string; labelKo: string; href: string; visible: boolean; fontFamily?: string; fontSize?: string; fontWeight?: string; textColor?: string; hoverColor?: string }
 
@@ -15,9 +16,11 @@ export function Header({ navigationSettings = [] }: { navigationSettings?: Navig
   const { locale, t } = useLanguage()
   const pathname = usePathname()
   const [activeSection, setActiveSection] = useState("")
+  const isHome = isLocalizedHomePath(pathname)
+  const normalizedPathname = stripLocalePrefix(pathname)
 
   useEffect(() => {
-    if (pathname !== "/") return
+    if (!isHome) return
     const sectionIds = ["top", "services", "experts", "faq", "reviews", "contact"]
     const updateActiveSection = () => {
       const visibleSections = sectionIds
@@ -29,14 +32,17 @@ export function Header({ navigationSettings = [] }: { navigationSettings?: Navig
     updateActiveSection()
     window.addEventListener("scroll", updateActiveSection, { passive: true })
     return () => window.removeEventListener("scroll", updateActiveSection)
-  }, [pathname])
+  }, [pathname, isHome])
 
   const resolveHref = (href: string) => {
-    return href.startsWith("#") && pathname !== "/" ? `/${href}` : href
+    if (href.startsWith("#")) return isHome ? href : `${localizePath("/", locale)}${href}`
+    return localizePath(href, locale)
   }
-  const isActive = (link: { menuKey: string; href: string }) => pathname === "/" ? (link.href.startsWith("#") ? activeSection === link.menuKey : false) : (link.href.startsWith("/") && pathname.startsWith(link.href))
+  const isActive = (link: { menuKey: string; href: string }) => isHome
+    ? (link.href.startsWith("#") ? activeSection === link.menuKey : false)
+    : (link.href.startsWith("/") && normalizedPathname.startsWith(stripLocalePrefix(link.href)))
   const handleHashNavigation = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (!href.startsWith("#") || pathname !== "/") return
+    if (!href.startsWith("#") || !isHome) return
 
     event.preventDefault()
     const target = document.querySelector(href)
