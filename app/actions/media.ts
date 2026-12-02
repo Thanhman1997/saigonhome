@@ -1,19 +1,11 @@
 "use server"
 
-import { del } from "@vercel/blob"
 import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { siteContent } from "@/lib/db/schema"
 import { assertAdmin } from "@/lib/admin-auth"
 import { getYouTubeVideoId } from "@/lib/youtube"
-
-export async function deleteMediaFile(url: string) {
-  await assertAdmin()
-  if (!url || !url.startsWith("https://")) throw new Error("Invalid file URL")
-  await del(url)
-  revalidatePath("/admin/media")
-}
 
 function isValidThumbnailUrl(value: string | null) {
   if (!value) return true
