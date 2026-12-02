@@ -20,12 +20,7 @@ export function getSiteUrl(): string {
 }
 
 export function getCanonicalSiteUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim()
-  const production = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
-  const candidate = configured || (production ? withProtocol(production) : FALLBACK_SITE_URL)
-  const url = parseUrl(candidate)
-  if (url.hostname.toLowerCase().endsWith(".vercel.app")) return FALLBACK_SITE_URL
-  return url.origin
+  return FALLBACK_SITE_URL
 }
 
 export function getEmailSiteUrl(): string {

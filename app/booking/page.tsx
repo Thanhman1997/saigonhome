@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Choose a treatment, duration, and appointment time for a professional hotel or home massage in Ho Chi Minh City.",
   keywords: ["book massage Ho Chi Minh City", "hotel massage booking HCMC", "mobile massage appointment"],
   alternates: getLanguageAlternates("/booking", "en"),
-  openGraph: { title: "Book Mobile Massage in Ho Chi Minh City | Lotus Wellness", description: "Choose a treatment, duration, and appointment time for a professional hotel or home massage in Ho Chi Minh City.", url: `${getCanonicalSiteUrl()}/booking`, type: "website", locale: "en_US", images: [{ url: "/images/hero.jpg", width: 1200, height: 630, alt: "Book mobile massage in Ho Chi Minh City" }] },
+  openGraph: { title: "Book Mobile Massage in Ho Chi Minh City | Lotus Wellness", description: "Choose a treatment, duration, and appointment time for a professional hotel or home massage in Ho Chi Minh City.", url: `${getCanonicalSiteUrl()}/booking`, type: "website", locale: "en_US", images: [{ url: "/images/spa-hero.png", width: 1024, height: 1024, alt: "Book mobile massage in Ho Chi Minh City" }] },
 }
 
 export default async function BookingPage() {

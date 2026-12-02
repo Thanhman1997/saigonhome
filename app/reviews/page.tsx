@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: "Read guest reviews of Lotus Wellness in-room massage and mobile wellness services in Ho Chi Minh City.",
   keywords: ["massage reviews Ho Chi Minh City", "mobile massage reviews HCMC", "Lotus Wellness reviews"],
   alternates: getLanguageAlternates("/reviews", "en"),
-  openGraph: { title: "Mobile Massage Reviews in Ho Chi Minh City | Lotus Wellness", description: "Read guest reviews of Lotus Wellness in-room massage and mobile wellness services in Ho Chi Minh City.", url: `${getCanonicalSiteUrl()}/reviews`, type: "website", locale: "en_US", images: [{ url: "/images/hero.jpg", width: 1200, height: 630, alt: "Guest reviews for Lotus Wellness mobile massage in Ho Chi Minh City" }] },
+  openGraph: { title: "Mobile Massage Reviews in Ho Chi Minh City | Lotus Wellness", description: "Read guest reviews of Lotus Wellness in-room massage and mobile wellness services in Ho Chi Minh City.", url: `${getCanonicalSiteUrl()}/reviews`, type: "website", locale: "en_US", images: [{ url: "/images/spa-hero.png", width: 1024, height: 1024, alt: "Guest reviews for Lotus Wellness mobile massage in Ho Chi Minh City" }] },
 }
 
 const pageCopy = {

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next"
 import { getServicesContent, getServicesWithDurations } from "@/lib/data"
-import { getSiteUrl } from "@/lib/site-url"
+import { getCanonicalSiteUrl } from "@/lib/site-url"
 import { getLanguageUrls, SEO_CONTENT_LAST_MODIFIED } from "@/lib/seo-metadata"
 import { localizePath } from "@/lib/i18n/routes"
 import type { Locale } from "@/lib/i18n/dictionary"
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic"
 const locales: Locale[] = ["en", "vi", "ko"]
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const siteUrl = getSiteUrl()
+  const siteUrl = getCanonicalSiteUrl()
   const [services, servicesContent] = await Promise.all([getServicesWithDurations(), getServicesContent()])
   const serviceLastModified = servicesContent?.updatedAt ?? SEO_CONTENT_LAST_MODIFIED
   const paths = ["/", "/booking", "/services", ...services.map((service) => `/services/${service.slug}`), "/reviews", "/privacy", "/terms"]

@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description: `${service.descEn} Book a professional mobile massage in Ho Chi Minh City with Lotus Wellness.`,
     keywords: [`${service.nameEn} Ho Chi Minh City`, "mobile massage Ho Chi Minh City", "hotel massage HCMC"],
     alternates: getLanguageAlternates(`/services/${service.slug}`, "en"),
-    openGraph: { title: `${service.nameEn} | Lotus Wellness`, description: service.descEn, url: `${siteUrl}/services/${service.slug}`, type: "website", locale: "en_US", images: [{ url: "/images/hero.jpg", width: 1200, height: 630, alt: `${service.nameEn} mobile massage in Ho Chi Minh City` }] },
+    openGraph: { title: `${service.nameEn} | Lotus Wellness`, description: service.descEn, url: `${siteUrl}/services/${service.slug}`, type: "website", locale: "en_US", images: [{ url: "/images/spa-hero.png", width: 1024, height: 1024, alt: `${service.nameEn} mobile massage in Ho Chi Minh City` }] },
   }
 }
 

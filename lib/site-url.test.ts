@@ -1,7 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { getEmailSiteUrl, getSiteUrl } from "./site-url"
+import { getCanonicalSiteUrl, getEmailSiteUrl, getSiteUrl } from "./site-url"
 
 afterEach(() => vi.unstubAllEnvs())
+
+describe("getCanonicalSiteUrl", () => {
+  it.each([
+    ["production", "https://lotuswellness.app"],
+    ["production", "https://lotus-wellness.vercel.app"],
+    ["production", "http://other.example.test"],
+    ["production", "not a valid URL"],
+    ["production", ""],
+    ["preview", "https://saigon-home-preview.vercel.app"],
+  ])("uses the approved canonical origin in %s with configured URL %s", (environment, configuredUrl) => {
+    vi.stubEnv("VERCEL_ENV", environment)
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", configuredUrl)
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "lotus-wellness.vercel.app")
+    expect(getCanonicalSiteUrl()).toBe("https://lotuswellness.app")
+  })
+})
 
 describe("getSiteUrl", () => {
   it("uses the exact Vercel deployment URL for Preview site metadata", () => {
