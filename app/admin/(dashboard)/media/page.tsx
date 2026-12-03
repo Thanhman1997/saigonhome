@@ -1,5 +1,7 @@
 import { list } from "@vercel/blob"
 import { MediaGallery, type MediaFile } from "@/components/admin/media-gallery"
+import Link from "next/link"
+import { stagingMediaEnabled } from "@/lib/db/staging-media"
 
 export const metadata = { title: "Media Library" }
 
@@ -36,6 +38,7 @@ export default async function AdminMediaPage() {
           Could not load files from storage. The Blob store may be suspended or unreachable. Existing site content is not affected.
         </p>
       )}
+      {stagingMediaEnabled() && <p className="text-sm text-muted-foreground">Testing PostgreSQL storage? <Link href="/admin/media-staging" className="font-medium text-foreground underline underline-offset-4">Open the private staging media lab</Link>.</p>}
       <MediaGallery files={files} />
     </div>
   )

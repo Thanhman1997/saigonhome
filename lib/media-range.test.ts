@@ -20,6 +20,7 @@ describe("parseMediaRange", () => {
       expect(parseMediaRange(header, 100)).toEqual({ kind: "unsatisfiable" })
     }
     expect(parseMediaRange("bytes=0-0", 0)).toEqual({ kind: "unsatisfiable" })
+    expect(parseMediaRange(`bytes=${"9".repeat(257)}-`, 100)).toEqual({ kind: "unsatisfiable" })
   })
 
   it("handles values larger than the JavaScript safe integer limit without rounding", () => {

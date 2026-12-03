@@ -1,0 +1,76 @@
+"use client"
+
+import { useRef, useState } from "react"
+import useSWR from "swr"
+import Link from "next/link"
+import Image from "next/image"
+import { Loader2, Upload } from "lucide-react"
+import { Button } from "@/components/ui/button"
+
+const ENDPOINT = "/api/admin/staging-media"
+const CHUNK_SIZE = 1024 * 1024
+const LIMIT = 8 * CHUNK_SIZE
+
+type FileEntry = { id: string; name: string; size: number; type: string; createdAt: string }
+async function fetcher(url: string): Promise<{ files: FileEntry[] }> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error("Cannot load staging images")
+  return response.json()
+}
+async function send(url: string, init: RequestInit) {
+  const response = await fetch(url, init)
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || "Upload failed")
+  return result
+}
+
+export function StagingMediaPanel() {
+  const { data, error, mutate } = useSWR(ENDPOINT, fetcher)
+  const input = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  async function upload(file: File) {
+    setMessage(null)
+    if (!file.size || file.size > LIMIT || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+      setMessage("Choose a JPEG, PNG, WebP or non-animated GIF up to 8 MB.")
+      return
+    }
+    setProgress("Checking image…")
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
+      const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
+      const session = await send(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, type: file.type, sha256 }) })
+      const total = Math.ceil(file.size / CHUNK_SIZE)
+      for (let index = 0; index < total; index++) {
+        setProgress(`Uploading ${index + 1} of ${total}…`)
+        await send(`${ENDPOINT}?id=${encodeURIComponent(session.id)}&index=${index}`, { method: "PUT", body: file.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE) })
+      }
+      setProgress("Validating image…")
+      await send(`${ENDPOINT}?id=${encodeURIComponent(session.id)}`, { method: "PATCH" })
+      await mutate()
+      setMessage("Image saved to staging. It is private and is not used by the live site.")
+    } catch (cause) { setMessage(cause instanceof Error ? cause.message : "Upload failed") }
+    finally { setProgress(null) }
+  }
+
+  return (
+    <section className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <Link href="/admin/media" className="text-sm text-muted-foreground underline">Back to media library</Link>
+        <h1 className="text-2xl font-semibold text-foreground">Staging media lab</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">Private test images are stored in the isolated Neon staging branch. Existing media and the live website are unchanged. Video uploads are disabled until performance testing is complete.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <input ref={input} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose a staging image" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void upload(file) }} />
+        <Button type="button" disabled={Boolean(progress)} onClick={() => input.current?.click()}>{progress ? <Loader2 className="animate-spin" /> : <Upload />} {progress ?? "Upload test image"}</Button>
+        <span className="text-sm text-muted-foreground">JPEG, PNG, WebP or still GIF · max 8 MB</span>
+      </div>
+      {message && <p role="status" className="text-sm text-foreground">{message}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">Could not load staging images. No live data was changed.</p>}
+      {!data && !error && <p className="text-sm text-muted-foreground">Loading staging images…</p>}
+      {data?.files.length === 0 && <p className="rounded-lg border border-border p-6 text-sm text-muted-foreground">No test images yet.</p>}
+      {data && data.files.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{data.files.map((file) => <div key={file.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2"><Image src={`${ENDPOINT}/file?id=${encodeURIComponent(file.id)}`} alt={file.name} width={400} height={400} unoptimized className="aspect-square w-full rounded-md object-cover" /><p className="truncate text-sm text-foreground" title={file.name}>{file.name}</p><p className="text-sm text-muted-foreground">{(file.size / 1024).toFixed(1)} KB · Private</p></div>)}</div>}
+    </section>
+  )
+}
