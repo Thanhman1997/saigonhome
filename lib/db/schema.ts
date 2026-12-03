@@ -18,6 +18,8 @@ import {
 } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
+export * from "./media-storage-schema"
+
 export const services = pgTable("services", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
