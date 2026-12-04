@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/lib/data", () => ({
+const { getServicesWithDurations } = vi.hoisted(() => ({
   getServicesWithDurations: vi.fn().mockResolvedValue([{ slug: "thai" }]),
+}))
+
+vi.mock("@/lib/data", () => ({
+  getServicesWithDurations,
   getServicesContent: vi.fn().mockResolvedValue(null),
 }))
 
@@ -30,6 +34,38 @@ describe("SEO routes", () => {
     }
     expect(entries.find((entry) => entry.url === "https://lotuswellness.app/vi/services/thai")?.alternates?.languages)
       .toEqual(getLanguageAlternates("/services/thai", "vi").languages)
+  })
+
+  it("deduplicates service URLs and excludes invalid service slugs", async () => {
+    getServicesWithDurations.mockResolvedValueOnce([
+      { slug: "thai" },
+      { slug: "thai" },
+      { slug: "../admin" },
+      { slug: "?noindex=1" },
+      { slug: "" },
+      { slug: "massage-việt" },
+    ])
+
+    const entries = await sitemap()
+    const urls = entries.map((entry) => entry.url)
+    expect(urls).toHaveLength(24)
+    expect(new Set(urls).size).toBe(urls.length)
+    expect(urls).toContain("https://lotuswellness.app/vi/services/massage-vi%E1%BB%87t")
+    expect(urls.every((url) => new URL(url).origin === "https://lotuswellness.app")).toBe(true)
+    expect(urls.some((url) => url.includes("admin") || url.includes("?"))).toBe(false)
+  })
+
+  it("generates self-canonical and reciprocal language alternates", () => {
+    for (const [locale, path] of [["en", "/services"], ["vi", "/vi/services"], ["ko", "/ko/services"]] as const) {
+      const alternates = getLanguageAlternates("/services", locale)
+      expect(alternates.canonical).toBe(`https://lotuswellness.app${path}`)
+      expect(alternates.languages).toEqual({
+        en: "https://lotuswellness.app/services",
+        vi: "https://lotuswellness.app/vi/services",
+        ko: "https://lotuswellness.app/ko/services",
+        "x-default": "https://lotuswellness.app/services",
+      })
+    }
   })
 
   it("keeps preview responses noindex", async () => {

@@ -13,7 +13,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getCanonicalSiteUrl()
   const [services, servicesContent] = await Promise.all([getServicesWithDurations(), getServicesContent()])
   const serviceLastModified = servicesContent?.updatedAt ?? SEO_CONTENT_LAST_MODIFIED
-  const paths = ["/", "/booking", "/services", ...services.map((service) => `/services/${service.slug}`), "/reviews", "/privacy", "/terms"]
+  const servicePaths = services
+    .filter((service) => /^[\p{L}\p{N}][\p{L}\p{N}._~-]*$/u.test(service.slug))
+    .map((service) => `/services/${encodeURIComponent(service.slug)}`)
+  const paths = [...new Set(["/", "/booking", "/services", ...servicePaths, "/reviews", "/privacy", "/terms"])]
 
   return paths.flatMap((path) => {
     const lastModified = path === "/services" ? serviceLastModified : SEO_CONTENT_LAST_MODIFIED
