@@ -1,4 +1,4 @@
-import { and, count, eq, gt, sum } from "drizzle-orm"
+import { and, count, desc, eq, gt, sum } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { isAdminAuthenticated } from "@/lib/admin-auth"
 import { getStagingMediaDb, stagingMediaEnabled } from "@/lib/db/staging-media"
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   if (denied) return denied
   try {
     const db = await getStagingMediaDb()
-    const files = await db.select({ id: mediaVersions.id, name: mediaAssets.name, size: mediaVersions.byteSize, type: mediaVersions.mimeType, createdAt: mediaVersions.createdAt }).from(mediaVersions).innerJoin(mediaAssets, eq(mediaVersions.assetId, mediaAssets.id)).where(and(eq(mediaVersions.status, "ready"), eq(mediaVersions.visibility, "private"))).orderBy(mediaVersions.createdAt).limit(100)
+    const files = await db.select({ id: mediaVersions.id, name: mediaAssets.name, size: mediaVersions.byteSize, type: mediaVersions.mimeType, createdAt: mediaVersions.createdAt }).from(mediaVersions).innerJoin(mediaAssets, eq(mediaVersions.assetId, mediaAssets.id)).where(and(eq(mediaVersions.status, "ready"), eq(mediaVersions.visibility, "private"))).orderBy(desc(mediaVersions.createdAt)).limit(100)
     return NextResponse.json({ files }, { headers: { "Cache-Control": "private, no-store" } })
   } catch { return NextResponse.json({ error: "Staging storage unavailable" }, { status: 503 }) }
 }
