@@ -23,6 +23,7 @@ export default function AdminErrorBoundary({
       <div className="flex gap-3">
         <Button onClick={() => reset()}>Try again</Button>
         <Button variant="outline" asChild>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- A full reload can recover from a broken client router. */}
           <a href="/admin/dashboard">Go to dashboard</a>
         </Button>
       </div>
