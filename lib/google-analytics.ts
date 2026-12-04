@@ -5,7 +5,9 @@ const publicPages = new Set(["/", "/booking", "/services", "/reviews", "/privacy
 export function getAnalyticsPath(pathname: string): string | null {
   const path = pathname.replace(/\/$/, "") || "/"
   const unlocalized = path.replace(/^\/(?:en|vi|ko)(?=\/|$)/, "") || "/"
-  if (publicPages.has(unlocalized) || /^\/services\/[a-z]+(?:-[a-z]+)*$/.test(unlocalized)) return path
+  if (publicPages.has(unlocalized)) return path
+  const serviceSlug = /^\/services\/([a-z0-9][a-z0-9-]{0,79})$/.exec(unlocalized)?.[1]
+  if (serviceSlug && !/\d{7}/.test(serviceSlug)) return path
   return null
 }
 
