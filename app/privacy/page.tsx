@@ -13,9 +13,9 @@ const copy = {
 } as const
 
 const analyticsCopy = {
-  en: { title: "Website analytics", body: "We use Google Analytics to understand website visits and booking interactions. Google may use cookies and collect device, approximate location and usage information. We do not intentionally send booking form details to Google Analytics. You can manage cookies through your browser and learn more about Google's data practices at policies.google.com/privacy." },
-  vi: { title: "Phân tích website", body: "Chúng tôi sử dụng Google Analytics để tìm hiểu lượt truy cập và tương tác đặt lịch. Google có thể sử dụng cookie và thu thập thông tin thiết bị, vị trí tương đối và cách sử dụng website. Chúng tôi không chủ ý gửi thông tin biểu mẫu đặt lịch tới Google Analytics. Bạn có thể quản lý cookie trong trình duyệt và tìm hiểu chính sách của Google tại policies.google.com/privacy." },
-  ko: { title: "웹사이트 분석", body: "웹사이트 방문과 예약 상호작용을 이해하기 위해 Google Analytics를 사용합니다. Google은 쿠키를 사용하고 기기, 대략적인 위치 및 이용 정보를 수집할 수 있습니다. 예약 양식의 세부 정보는 Google Analytics에 의도적으로 전송하지 않습니다. 브라우저에서 쿠키를 관리하고 policies.google.com/privacy에서 Google의 개인정보 처리방침을 확인할 수 있습니다." },
+  en: { title: "Website analytics", body: "We use Google Analytics to understand website visits and booking interactions. Google may use cookies and collect device, approximate location and usage information. We do not intentionally send booking form details to Google Analytics. Analytics is optional and is loaded only if you agree. You can change or withdraw your choice using Cookie settings at any time. Learn more about Google's data practices at policies.google.com/privacy." },
+  vi: { title: "Phân tích website", body: "Chúng tôi sử dụng Google Analytics để tìm hiểu lượt truy cập và tương tác đặt lịch. Google có thể sử dụng cookie và thu thập thông tin thiết bị, vị trí tương đối và cách sử dụng website. Chúng tôi không chủ ý gửi thông tin biểu mẫu đặt lịch tới Google Analytics. Phân tích là tùy chọn và chỉ được tải nếu bạn đồng ý. Bạn có thể thay đổi hoặc rút lại lựa chọn bất cứ lúc nào trong Cài đặt cookie. Tìm hiểu chính sách của Google tại policies.google.com/privacy." },
+  ko: { title: "웹사이트 분석", body: "웹사이트 방문과 예약 상호작용을 이해하기 위해 Google Analytics를 사용합니다. Google은 쿠키를 사용하고 기기, 대략적인 위치 및 이용 정보를 수집할 수 있습니다. 예약 양식의 세부 정보는 Google Analytics에 의도적으로 전송하지 않습니다. 분석은 선택 사항이며 동의한 경우에만 실행됩니다. 쿠키 설정에서 언제든지 선택을 변경하거나 철회할 수 있습니다. policies.google.com/privacy에서 Google의 개인정보 처리방침을 확인할 수 있습니다." },
 } as const
 
 export default function PrivacyPage({ locale = "en" }: { locale?: Locale }) {
