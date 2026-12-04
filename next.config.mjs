@@ -1,12 +1,12 @@
 const isDevelopment = process.env.NODE_ENV !== "production"
-const scriptSources = ["'self'", "'unsafe-inline'", ...(isDevelopment ? ["'unsafe-eval'"] : [])]
+const scriptSources = ["'self'", "'unsafe-inline'", "https://www.googletagmanager.com", ...(isDevelopment ? ["'unsafe-eval'"] : [])]
 
 const contentSecurityPolicy = [
   "default-src 'self'",
   "img-src 'self' data: https:",
   "style-src 'self' 'unsafe-inline'",
   `script-src ${scriptSources.join(" ")}`,
-  "connect-src 'self' https://vitals.vercel-insights.com https://vercel.com https://*.blob.vercel-storage.com",
+  "connect-src 'self' https://vitals.vercel-insights.com https://vercel.com https://*.blob.vercel-storage.com https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com",
   "font-src 'self' data:",
   "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
 ].join("; ")

@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import { formatBookingDate, formatBookingTime, localizeBookingError } from "@/lib/booking-management-locale"
 import { dictionary } from "@/lib/i18n/dictionary"
 import { track } from "@vercel/analytics"
+import { trackBookingEvent } from "@/lib/google-analytics"
 import { CheckCircle2, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { BookingActionButton } from "./booking-action-button"
@@ -70,6 +71,7 @@ export function StepConfirm({
         submissionKey: submissionKey.current ??= crypto.randomUUID(),
       })
       if (result.success) {
+        trackBookingEvent("booking_submitted")
         track("booking_submitted", { service: service.slug, guests: String(draft.guests) })
         setBookingResult({
           reference: result.reference,

@@ -11,6 +11,7 @@ import "@fontsource-variable/lora"
 import "@fontsource-variable/manrope"
 import "@fontsource-variable/inter"
 import { SiteAnalytics } from "@/components/site-analytics"
+import { GoogleAnalytics } from "@/components/google-analytics"
 import { LanguageProvider } from "@/lib/i18n/language-provider"
 import { getLayoutSiteData } from "@/lib/data"
 import { getCanonicalSiteUrl } from "@/lib/site-url"
@@ -156,6 +157,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ]) }} />
         <LanguageProvider defaultLocale={defaultLocale}>{children}</LanguageProvider>
         <SiteAnalytics />
+        <GoogleAnalytics />
       </body>
     </html>
   )
