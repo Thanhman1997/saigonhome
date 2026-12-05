@@ -1,0 +1,60 @@
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { eq } from "drizzle-orm"
+import { describe, expect, it, vi } from "vitest"
+import { mediaAssets, mediaChunks, mediaVersions } from "./db/media-storage-schema"
+import { STAGING_CHUNK_LIMIT } from "./staging-media-validation"
+import { probeStagingVideo } from "./staging-video-probe"
+
+vi.mock("server-only", () => ({}))
+vi.mock("@/lib/admin-auth", () => ({ isAdminAuthenticated: async () => true }))
+
+const enabled = process.env.RUN_STAGING_MEDIA_INTEGRATION === "1"
+
+describe.skipIf(!enabled)("isolated Neon staging video storage", () => {
+  it.each([["mp4", "video/mp4"], ["webm", "video/webm"]])("stores and reads a private %s test video in chunks", async (extension, mime) => {
+    const { getStagingMediaDb } = await import("./db/staging-media")
+    const { GET, HEAD } = await import("@/app/api/admin/staging-media/file/route")
+    const db = await getStagingMediaDb()
+    const bytes = readFileSync(join(process.cwd(), "lib", `staging-video-test.${extension}`))
+    const metadata = await probeStagingVideo(bytes, mime)
+    const sha256 = createHash("sha256").update(bytes).digest("hex")
+    const created = await db.transaction(async (tx) => {
+      const [asset] = await tx.insert(mediaAssets).values({ name: `integration-test.${extension}`, visibility: "private" }).returning({ id: mediaAssets.id })
+      const [version] = await tx.insert(mediaVersions).values({ assetId: asset.id, mimeType: mime, byteSize: bytes.length, sha256, visibility: "private", status: "ready", width: metadata.width, height: metadata.height, durationMs: metadata.durationMs }).returning({ id: mediaVersions.id })
+      for (let offset = 0; offset < bytes.length; offset += STAGING_CHUNK_LIMIT) {
+        await tx.insert(mediaChunks).values({ versionId: version.id, chunkIndex: offset / STAGING_CHUNK_LIMIT, data: bytes.subarray(offset, offset + STAGING_CHUNK_LIMIT) })
+      }
+      return { assetId: asset.id, versionId: version.id }
+    })
+    const url = `http://localhost:3000/api/admin/staging-media/file?id=${created.versionId}`
+    try {
+      const head = await HEAD(new Request(url, { method: "HEAD" }))
+      expect(head.status).toBe(200)
+      expect(head.headers.get("content-length")).toBe(String(bytes.length))
+      expect(head.headers.get("cache-control")).toContain("private")
+      const responses = await Promise.all([
+        GET(new Request(url)),
+        GET(new Request(url, { headers: { Range: "bytes=100-199" } })),
+        GET(new Request(url, { headers: { Range: "bytes=-128" } })),
+      ])
+      expect(responses.map((response) => response.status)).toEqual([200, 206, 206])
+      const bodies = await Promise.all(responses.map(async (response) => Buffer.from(await response.arrayBuffer())))
+      expect(bodies[0]).toEqual(bytes)
+      expect(bodies[1]).toEqual(bytes.subarray(100, 200))
+      expect(bodies[2]).toEqual(bytes.subarray(-128))
+      const invalid = await GET(new Request(url, { headers: { Range: `bytes=${bytes.length}-` } }))
+      expect(invalid.status).toBe(416)
+    } finally {
+      await db.transaction(async (tx) => {
+        await tx.delete(mediaChunks).where(eq(mediaChunks.versionId, created.versionId))
+        await tx.delete(mediaVersions).where(eq(mediaVersions.id, created.versionId))
+        await tx.delete(mediaAssets).where(eq(mediaAssets.id, created.assetId))
+      })
+      expect(await db.select({ id: mediaAssets.id }).from(mediaAssets).where(eq(mediaAssets.id, created.assetId))).toHaveLength(0)
+      expect(await db.select({ id: mediaVersions.id }).from(mediaVersions).where(eq(mediaVersions.id, created.versionId))).toHaveLength(0)
+      expect((await GET(new Request(url))).status).toBe(404)
+    }
+  }, 60000)
+})
