@@ -29,6 +29,24 @@ export function StagingMediaPanel() {
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [search, setSearch] = useState("")
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const files = data?.files.filter((file) => file.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+
+  async function remove(file: FileEntry) {
+    if (!window.confirm(`Delete ${file.name} from staging? This cannot be undone.`)) return
+    setDeleting(file.id)
+    setMessage(null)
+    try {
+      await send(`${ENDPOINT}/asset?id=${encodeURIComponent(file.id)}`, { method: "DELETE" })
+      await mutate()
+      setMessage("Image deleted from staging. The live site was not changed.")
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : "Could not delete image")
+    } finally {
+      setDeleting(null)
+    }
+  }
 
   async function upload(file: File) {
     setMessage(null)
@@ -84,8 +102,10 @@ export function StagingMediaPanel() {
       {message && <p role="status" className="text-sm text-foreground">{message}</p>}
       {error && <p role="alert" className="text-sm text-destructive">Could not load staging images. No live data was changed.</p>}
       {!data && !error && <p className="text-sm text-muted-foreground">Loading staging images…</p>}
+      {data && data.files.length > 0 && <div className="flex flex-col gap-2"><label htmlFor="staging-media-search" className="text-sm font-medium text-foreground">Search test images</label><input id="staging-media-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="w-full max-w-sm rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground" placeholder="Search by file name" /></div>}
       {data?.files.length === 0 && <p className="rounded-lg border border-border p-6 text-sm text-muted-foreground">No test images yet.</p>}
-      {data && data.files.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{data.files.map((file) => <div key={file.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2"><Image src={`${ENDPOINT}/file?id=${encodeURIComponent(file.id)}`} alt={file.name} width={400} height={400} unoptimized className="aspect-square w-full rounded-md object-cover" /><p className="truncate text-sm text-foreground" title={file.name}>{file.name}</p><p className="text-sm text-muted-foreground">{file.type} · {(file.size / 1024).toFixed(1)} KB</p><p className="text-sm text-muted-foreground">Uploaded {new Date(file.createdAt).toLocaleDateString("en-GB", { timeZone: "UTC" })} · Private</p></div>)}</div>}
+      {files?.length === 0 && data && data.files.length > 0 && <p className="text-sm text-muted-foreground">No matching images among the most recent 100 test images.</p>}
+      {files && files.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{files.map((file) => <div key={file.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2"><Image src={`${ENDPOINT}/file?id=${encodeURIComponent(file.id)}`} alt={file.name} width={400} height={400} unoptimized className="aspect-square w-full rounded-md object-cover" /><p className="truncate text-sm text-foreground" title={file.name}>{file.name}</p><p className="text-sm text-muted-foreground">{file.type} · {(file.size / 1024).toFixed(1)} KB</p><p className="text-sm text-muted-foreground">Uploaded {new Date(file.createdAt).toLocaleDateString("en-GB", { timeZone: "UTC" })} · Private</p><Button type="button" variant="outline" size="sm" disabled={Boolean(deleting)} onClick={() => void remove(file)} aria-label={`Delete ${file.name} from staging`}>{deleting === file.id ? "Deleting…" : "Delete"}</Button></div>)}</div>}
     </section>
   )
 }
