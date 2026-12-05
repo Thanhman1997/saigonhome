@@ -8,7 +8,7 @@ import { STAGING_CHUNK_LIMIT } from "./staging-media-validation"
 import { probeStagingVideo } from "./staging-video-probe"
 
 vi.mock("server-only", () => ({}))
-vi.mock("@/lib/admin-auth", () => ({ isAdminAuthenticated: async () => true }))
+vi.mock("@/lib/admin-auth", () => ({ isAdminAuthenticated: vi.fn(async () => true) }))
 
 const enabled = process.env.RUN_STAGING_MEDIA_INTEGRATION === "1"
 
@@ -16,6 +16,8 @@ describe.skipIf(!enabled)("isolated Neon staging video storage", () => {
   it("cancels only unreferenced, unfinished private uploads", async () => {
     const { getStagingMediaDb } = await import("./db/staging-media")
     const { DELETE } = await import("@/app/api/admin/staging-media/route")
+    const { GET: getFile } = await import("@/app/api/admin/staging-media/file/route")
+    const { isAdminAuthenticated } = await import("@/lib/admin-auth")
     const db = await getStagingMediaDb()
     const created = await db.transaction(async (tx) => {
       const [asset] = await tx.insert(mediaAssets).values({ name: "integration-cancellation.png", visibility: "private" }).returning({ id: mediaAssets.id })
@@ -26,22 +28,70 @@ describe.skipIf(!enabled)("isolated Neon staging video storage", () => {
     })
     const url = `http://localhost:3000/api/admin/staging-media?id=${created.versionId}`
     const request = (origin: string) => new Request(url, { method: "DELETE", headers: { origin } })
-    try {
-      expect((await DELETE(request("https://invalid.example"))).status).toBe(403)
-      expect((await DELETE(request("http://localhost:3000"))).status).toBe(409)
+    const sameOrigin = () => request("http://localhost:3000")
+    const fileUrl = `http://localhost:3000/api/admin/staging-media/file?id=${created.versionId}`
+    const expectIntact = async () => {
+      expect(await db.select({ id: mediaAssets.id }).from(mediaAssets).where(eq(mediaAssets.id, created.assetId))).toHaveLength(1)
       expect(await db.select({ id: mediaVersions.id }).from(mediaVersions).where(eq(mediaVersions.id, created.versionId))).toHaveLength(1)
+      const chunks = await db.select({ data: mediaChunks.data }).from(mediaChunks).where(eq(mediaChunks.versionId, created.versionId))
+      expect(chunks).toHaveLength(1)
+      expect(chunks[0].data).toEqual(Buffer.from("abc"))
+    }
+    let siblingId: string | undefined
+    const originalVercelEnv = process.env.VERCEL_ENV
+    try {
+      vi.mocked(isAdminAuthenticated).mockResolvedValueOnce(false)
+      expect((await DELETE(sameOrigin())).status).toBe(401)
+      expect((await DELETE(request("https://invalid.example"))).status).toBe(403)
+      expect((await DELETE(new Request("http://localhost:3000/api/admin/staging-media?id=invalid", { method: "DELETE", headers: { origin: "http://localhost:3000" } }))).status).toBe(400)
+      process.env.VERCEL_ENV = "production"
+      expect((await DELETE(sameOrigin())).status).toBe(404)
+      if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV
+      else process.env.VERCEL_ENV = originalVercelEnv
+      expect((await DELETE(sameOrigin())).status).toBe(409)
+      await expectIntact()
+      await db.update(mediaReferences).set({ versionId: null }).where(eq(mediaReferences.id, created.referenceId))
+      expect((await DELETE(sameOrigin())).status).toBe(409)
+      await expectIntact()
       await db.delete(mediaReferences).where(eq(mediaReferences.id, created.referenceId))
-      await db.update(mediaVersions).set({ status: "ready" }).where(eq(mediaVersions.id, created.versionId))
-      expect((await DELETE(request("http://localhost:3000"))).status).toBe(409)
-      await db.update(mediaVersions).set({ status: "uploading" }).where(eq(mediaVersions.id, created.versionId))
-      expect((await DELETE(request("http://localhost:3000"))).status).toBe(200)
-      expect((await DELETE(request("http://localhost:3000"))).status).toBe(200)
+      for (const status of ["ready", "failed"]) {
+        await db.update(mediaVersions).set({ status }).where(eq(mediaVersions.id, created.versionId))
+        expect((await DELETE(sameOrigin())).status).toBe(409)
+        await expectIntact()
+      }
+      await db.update(mediaVersions).set({ status: "uploading", visibility: "public" }).where(eq(mediaVersions.id, created.versionId))
+      expect((await DELETE(sameOrigin())).status).toBe(409)
+      await expectIntact()
+      await db.update(mediaVersions).set({ visibility: "private" }).where(eq(mediaVersions.id, created.versionId))
+      await db.update(mediaAssets).set({ visibility: "public" }).where(eq(mediaAssets.id, created.assetId))
+      expect((await DELETE(sameOrigin())).status).toBe(409)
+      await expectIntact()
+      await db.update(mediaAssets).set({ visibility: "private", currentVersionId: created.versionId }).where(eq(mediaAssets.id, created.assetId))
+      expect((await DELETE(sameOrigin())).status).toBe(409)
+      await expectIntact()
+      await db.update(mediaAssets).set({ currentVersionId: null }).where(eq(mediaAssets.id, created.assetId))
+      const [sibling] = await db.insert(mediaVersions).values({ assetId: created.assetId, mimeType: "image/png", byteSize: 1, sha256: "1".repeat(64), visibility: "private", status: "uploading" }).returning({ id: mediaVersions.id })
+      siblingId = sibling.id
+      expect((await DELETE(sameOrigin())).status).toBe(409)
+      await expectIntact()
+      expect(await db.select({ id: mediaVersions.id }).from(mediaVersions).where(eq(mediaVersions.id, siblingId))).toHaveLength(1)
+      await db.delete(mediaVersions).where(eq(mediaVersions.id, siblingId))
+      siblingId = undefined
+      const results = await Promise.all([DELETE(sameOrigin()), DELETE(sameOrigin())])
+      expect(results.map((response) => response.status)).toEqual([200, 200])
+      expect((await DELETE(sameOrigin())).status).toBe(200)
+      expect((await getFile(new Request(fileUrl))).status).toBe(404)
       expect(await db.select({ id: mediaAssets.id }).from(mediaAssets).where(eq(mediaAssets.id, created.assetId))).toHaveLength(0)
       expect(await db.select({ id: mediaVersions.id }).from(mediaVersions).where(eq(mediaVersions.id, created.versionId))).toHaveLength(0)
       expect(await db.select({ index: mediaChunks.chunkIndex }).from(mediaChunks).where(eq(mediaChunks.versionId, created.versionId))).toHaveLength(0)
     } finally {
+      if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV
+      else process.env.VERCEL_ENV = originalVercelEnv
+      vi.mocked(isAdminAuthenticated).mockReset().mockResolvedValue(true)
       await db.delete(mediaReferences).where(eq(mediaReferences.id, created.referenceId))
       await db.delete(mediaChunks).where(eq(mediaChunks.versionId, created.versionId))
+      await db.update(mediaAssets).set({ currentVersionId: null }).where(eq(mediaAssets.id, created.assetId))
+      if (siblingId) await db.delete(mediaVersions).where(eq(mediaVersions.id, siblingId))
       await db.delete(mediaVersions).where(eq(mediaVersions.id, created.versionId))
       await db.delete(mediaAssets).where(eq(mediaAssets.id, created.assetId))
     }
