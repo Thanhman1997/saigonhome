@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { MAX_BOOKING_GUESTS } from "@/lib/booking-rules"
+import { trackBookingEvent } from "@/lib/google-analytics"
 
 export type ServiceWithDurations = {
   id: number
@@ -86,6 +87,7 @@ export function BookingProvider({
   const [draft, setDraft] = useState<BookingDraft>(emptyDraft)
 
   function openBooking(preset?: Partial<BookingDraft>) {
+    trackBookingEvent("booking_click")
     if (preset) setDraft((prev) => ({ ...prev, ...preset }))
     setIsOpen(true)
   }

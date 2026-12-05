@@ -1,11 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState, useTransition } from "react"
+import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { Check, Copy, ImagePlus, Loader2, Trash2, Upload } from "lucide-react"
+import { Check, Copy, ImagePlus, Loader2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { deleteMediaFile } from "@/app/actions/media"
 import { uploadMedia } from "@/lib/upload-media"
 
 export type MediaFile = {
@@ -52,9 +51,6 @@ function CopyButton({ url }: { url: string }) {
 }
 
 function MediaCard({ file }: { file: MediaFile }) {
-  const [isPending, startTransition] = useTransition()
-  const [confirming, setConfirming] = useState(false)
-
   return (
     <div className="group flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
       <div className="relative aspect-square overflow-hidden rounded-md bg-muted">
@@ -65,21 +61,7 @@ function MediaCard({ file }: { file: MediaFile }) {
         )}
         <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <CopyButton url={file.url} />
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="flex size-7 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm"
-            title="Delete"
-          >
-            <Trash2 className="size-3.5" />
-            <span className="sr-only">Delete</span>
-          </button>
         </div>
-        {isPending && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/70">
-            <Loader2 className="size-5 animate-spin text-foreground" />
-          </div>
-        )}
       </div>
       <div className="flex flex-col gap-0.5 px-0.5">
         <p className="truncate text-xs text-foreground" title={file.pathname}>
@@ -87,38 +69,6 @@ function MediaCard({ file }: { file: MediaFile }) {
         </p>
         <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
       </div>
-      {confirming && (
-        <div className="flex flex-col gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2">
-          <p className="text-xs text-foreground">Delete this file permanently?</p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              className="h-7 flex-1 text-xs"
-              disabled={isPending}
-              onClick={() => {
-                startTransition(async () => {
-                  await deleteMediaFile(file.blobUrl)
-                  setConfirming(false)
-                })
-              }}
-            >
-              Delete
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 flex-1 text-xs"
-              disabled={isPending}
-              onClick={() => setConfirming(false)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -198,6 +148,8 @@ export function MediaGallery({ files }: { files: MediaFile[] }) {
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
+
+      <p className="text-sm text-muted-foreground">Deleting existing media is temporarily disabled while the storage migration is being prepared.</p>
 
       <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
         To choose the video shown on the homepage, open{" "}

@@ -37,6 +37,7 @@ export function HeroForm({ hero }: { hero: Hero }) {
     <div className="flex flex-wrap items-center gap-3"><span className="text-sm text-muted-foreground" aria-live="polite">{autosave.status === "saving" ? "Saving..." : autosave.status === "saved" ? "Saved ✓" : autosave.status === "error" ? "Draft save failed" : ""}</span>
       <Button type="submit" name="publish" value="publish" disabled={pending}>{pending ? "Saving…" : "Publish changes"}</Button>
       <Button type="submit" name="publish" value="draft" variant="outline" disabled={pending}>Save as draft</Button>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Full navigation preserves the autosave beforeunload guard and loads a fresh preview. */}
       <a href="/admin/preview" className="text-sm font-medium text-primary hover:underline">Open protected preview</a>
     </div>
   </form>

@@ -6,6 +6,7 @@ import {
   bigint,
   boolean,
   date,
+  smallint,
   numeric,
   timestamp,
   index,
@@ -16,6 +17,8 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
+
+export * from "./media-storage-schema"
 
 export const services = pgTable("services", {
   id: serial("id").primaryKey(),
@@ -120,6 +123,9 @@ export const bookings = pgTable("bookings", {
   paymentProvider: text("payment_provider").default("manual"),
   paymentMethod: text("payment_method").notNull().default("CASH"),
   paymentConfirmedAt: timestamp("payment_confirmed_at", { withTimezone: true }),
+  confirmationTokenHash: text("confirmation_token_hash"),
+  confirmationTokenExpiresAt: timestamp("confirmation_token_expires_at", { withTimezone: true }),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
   startAt: timestamp("start_at", { withTimezone: true }).notNull(),
   endAt: timestamp("end_at", { withTimezone: true }).notNull(),
   locale: text("locale").$type<"en" | "vi" | "ko">(),
@@ -127,12 +133,13 @@ export const bookings = pgTable("bookings", {
   accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
   accessTokenRevokedAt: timestamp("access_token_revoked_at", { withTimezone: true }),
   submissionKey: uuid("submission_key").unique(),
-  activity: jsonb("activity").$type<{ kind: string; at: string; date: string; time: string; requestedDate?: string; requestedTime?: string }[]>().notNull().default([]),
+  activity: jsonb("activity").$type<{ kind: string; at: string; date: string; time: string; actor?: "admin" | "admin_email" | "system"; requestedDate?: string; requestedTime?: string }[]>().notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   confirmationEmailSentAt: timestamp("confirmation_email_sent_at", { withTimezone: true }),
   reminderEmailSentAt: timestamp("reminder_email_sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  uniqueIndex("bookings_confirmation_token_hash_key").on(table.confirmationTokenHash),
   index("bookings_status_start_idx").on(table.status, table.startAt),
   index("bookings_therapist_start_idx").on(table.therapistId, table.startAt),
   check("bookings_guests_range", sql`${table.guests} BETWEEN 1 AND 10`),
@@ -266,7 +273,7 @@ export const bookingSettings = pgTable("booking_settings", {
   minNoticeHours: integer("min_notice_hours").notNull().default(1),
   maxGuests: integer("max_guests").notNull().default(20),
   openTime: text("open_time").notNull().default("09:00"),
-  closeTime: text("close_time").notNull().default("00:00"),
+  closeTime: text("close_time").notNull().default("01:00"),
   closedWeekdays: integer("closed_weekdays").array().notNull().default([]),
   groupDiscount2: numeric("group_discount_2").notNull().default("0.02"),
   groupDiscount3: numeric("group_discount_3").notNull().default("0.03"),
@@ -397,3 +404,155 @@ export const adminPushSubscriptions = pgTable("admin_push_subscriptions", {
   auth: text("auth").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const affiliateSettings = pgTable("affiliate_settings", {
+  id: smallint("id").primaryKey().default(1),
+  defaultCommissionRate: numeric("default_commission_rate", { precision: 5, scale: 2 }).notNull().default("0.00"),
+  attributionDays: smallint("attribution_days").notNull().default(30),
+  partnerLinkCreationEnabled: boolean("partner_link_creation_enabled").notNull().default(false),
+  partnerBookingValueVisible: boolean("partner_booking_value_visible").notNull().default(false),
+  cancellationPolicy: text("cancellation_policy").$type<"cancel_unpaid" | "reject_unpaid">().notNull().default("cancel_unpaid"),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const affiliatePartners = pgTable("affiliate_partners", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  channel: text("channel"),
+  affiliateCode: text("affiliate_code").notNull().unique(),
+  commissionRate: numeric("commission_rate", { precision: 5, scale: 2 }).notNull().default("0.00"),
+  status: text("status").$type<"pending_invite" | "active" | "suspended" | "disabled">().notNull().default("pending_invite"),
+  role: text("role").$type<"AFFILIATE_PARTNER">().notNull().default("AFFILIATE_PARTNER"),
+  passwordHash: text("password_hash"),
+  payoutDetailsEncrypted: text("payout_details_encrypted"),
+  joinedAt: timestamp("joined_at", { withTimezone: true }),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("affiliate_partners_email_lower_key").on(sql`lower(${table.email})`),
+  index("affiliate_partners_status_created_idx").on(table.status, table.createdAt.desc()),
+  check("affiliate_partners_commission_rate_range", sql`${table.commissionRate} >= 0 AND ${table.commissionRate} <= 100`),
+])
+
+export const affiliateLinks = pgTable("affiliate_links", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => affiliatePartners.id, { onDelete: "restrict" }),
+  linkCode: text("link_code").notNull(),
+  campaignName: text("campaign_name").notNull(),
+  targetPath: text("target_path").notNull().default("/"),
+  active: boolean("active").notNull().default(true),
+  isPrimary: boolean("is_primary").notNull().default(false),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("affiliate_links_partner_id_link_code_key").on(table.partnerId, table.linkCode),
+  uniqueIndex("affiliate_links_one_primary_per_partner_idx").on(table.partnerId).where(sql`${table.isPrimary}`),
+  index("affiliate_links_partner_active_idx").on(table.partnerId, table.active, table.createdAt.desc()),
+  check("affiliate_links_target_path_check", sql`${table.targetPath} LIKE '/%' AND ${table.targetPath} NOT LIKE '//%'`),
+])
+
+export const affiliateClicks = pgTable("affiliate_clicks", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => affiliatePartners.id, { onDelete: "restrict" }),
+  linkId: integer("link_id").notNull().references(() => affiliateLinks.id, { onDelete: "restrict" }),
+  visitorHash: text("visitor_hash").notNull(),
+  referrerOrigin: text("referrer_origin"),
+  clickedAt: timestamp("clicked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("affiliate_clicks_partner_date_idx").on(table.partnerId, table.clickedAt.desc()),
+  index("affiliate_clicks_link_date_idx").on(table.linkId, table.clickedAt.desc()),
+  index("affiliate_clicks_unique_visitors_idx").on(table.partnerId, table.visitorHash, table.clickedAt.desc()),
+])
+
+export const affiliateReferrals = pgTable("affiliate_referrals", {
+  id: serial("id").primaryKey(),
+  bookingId: integer("booking_id").notNull().unique().references(() => bookings.id, { onDelete: "restrict" }),
+  partnerId: integer("partner_id").notNull().references(() => affiliatePartners.id, { onDelete: "restrict" }),
+  linkId: integer("link_id").notNull().references(() => affiliateLinks.id, { onDelete: "restrict" }),
+  attributedAt: timestamp("attributed_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  source: text("source").$type<"first_party_cookie" | "admin">().notNull().default("first_party_cookie"),
+}, (table) => [index("affiliate_referrals_partner_date_idx").on(table.partnerId, table.attributedAt.desc())])
+
+export const affiliatePayouts = pgTable("affiliate_payouts", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => affiliatePartners.id, { onDelete: "restrict" }),
+  amountVnd: bigint("amount_vnd", { mode: "number" }).notNull(),
+  status: text("status").$type<"paid" | "cancelled">().notNull().default("paid"),
+  paymentMethod: text("payment_method").notNull(),
+  transactionReference: text("transaction_reference"),
+  note: text("note"),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("affiliate_payouts_partner_paid_idx").on(table.partnerId, table.paidAt.desc())])
+
+export const affiliateCommissions = pgTable("affiliate_commissions", {
+  id: serial("id").primaryKey(),
+  referralId: integer("referral_id").notNull().unique().references(() => affiliateReferrals.id, { onDelete: "restrict" }),
+  bookingId: integer("booking_id").notNull().unique().references(() => bookings.id, { onDelete: "restrict" }),
+  partnerId: integer("partner_id").notNull().references(() => affiliatePartners.id, { onDelete: "restrict" }),
+  payoutId: integer("payout_id").references(() => affiliatePayouts.id, { onDelete: "restrict" }),
+  baseAmountVnd: bigint("base_amount_vnd", { mode: "number" }).notNull(),
+  commissionRate: numeric("commission_rate", { precision: 5, scale: 2 }).notNull(),
+  commissionAmountVnd: bigint("commission_amount_vnd", { mode: "number" }).notNull(),
+  status: text("status").$type<"pending" | "approved" | "paid" | "rejected" | "cancelled">().notNull().default("pending"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("affiliate_commissions_partner_status_date_idx").on(table.partnerId, table.status, table.createdAt.desc()),
+  index("affiliate_commissions_booking_idx").on(table.bookingId),
+  check("affiliate_commissions_commission_rate_range", sql`${table.commissionRate} >= 0 AND ${table.commissionRate} <= 100`),
+])
+
+export const affiliateSessions = pgTable("affiliate_sessions", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => affiliatePartners.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("affiliate_sessions_partner_expiry_idx").on(table.partnerId, table.expiresAt.desc())])
+
+export const affiliateAuthTokens = pgTable("affiliate_auth_tokens", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => affiliatePartners.id, { onDelete: "cascade" }),
+  purpose: text("purpose").$type<"invite" | "password_reset">().notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("affiliate_auth_tokens_partner_purpose_idx").on(table.partnerId, table.purpose, table.expiresAt.desc())])
+
+export const affiliateAuditLogs = pgTable("affiliate_audit_logs", {
+  id: serial("id").primaryKey(),
+  actorType: text("actor_type").$type<"admin" | "partner" | "system">().notNull(),
+  actorIdentifier: text("actor_identifier"),
+  subjectPartnerId: integer("subject_partner_id").references(() => affiliatePartners.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: integer("entity_id"),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("affiliate_audit_logs_partner_date_idx").on(table.subjectPartnerId, table.createdAt.desc()),
+  index("affiliate_audit_logs_entity_idx").on(table.entityType, table.entityId, table.createdAt.desc()),
+])
+
+export const affiliateCommissionEvents = pgTable("affiliate_commission_events", {
+  id: serial("id").primaryKey(),
+  commissionId: integer("commission_id").notNull().references(() => affiliateCommissions.id, { onDelete: "restrict" }),
+  previousStatus: text("previous_status").$type<"pending" | "approved" | "paid" | "rejected" | "cancelled">(),
+  nextStatus: text("next_status").$type<"pending" | "approved" | "paid" | "rejected" | "cancelled">().notNull(),
+  actorType: text("actor_type").$type<"admin" | "system">().notNull(),
+  actorIdentifier: text("actor_identifier"),
+  note: text("note"),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("affiliate_commission_events_history_idx").on(table.commissionId, table.createdAt.desc())])
