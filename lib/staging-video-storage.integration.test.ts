@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
-import { mediaAssets, mediaChunks, mediaVersions } from "./db/media-storage-schema"
+import { mediaAssets, mediaChunks, mediaReferences, mediaVersions } from "./db/media-storage-schema"
 import { STAGING_CHUNK_LIMIT } from "./staging-media-validation"
 import { probeStagingVideo } from "./staging-video-probe"
 
@@ -13,6 +13,40 @@ vi.mock("@/lib/admin-auth", () => ({ isAdminAuthenticated: async () => true }))
 const enabled = process.env.RUN_STAGING_MEDIA_INTEGRATION === "1"
 
 describe.skipIf(!enabled)("isolated Neon staging video storage", () => {
+  it("cancels only unreferenced, unfinished private uploads", async () => {
+    const { getStagingMediaDb } = await import("./db/staging-media")
+    const { DELETE } = await import("@/app/api/admin/staging-media/route")
+    const db = await getStagingMediaDb()
+    const created = await db.transaction(async (tx) => {
+      const [asset] = await tx.insert(mediaAssets).values({ name: "integration-cancellation.png", visibility: "private" }).returning({ id: mediaAssets.id })
+      const [version] = await tx.insert(mediaVersions).values({ assetId: asset.id, mimeType: "image/png", byteSize: 3, sha256: "0".repeat(64), visibility: "private", status: "uploading" }).returning({ id: mediaVersions.id })
+      await tx.insert(mediaChunks).values({ versionId: version.id, chunkIndex: 0, data: Buffer.from("abc") })
+      const [reference] = await tx.insert(mediaReferences).values({ assetId: asset.id, versionId: version.id, entityType: "test", entityId: asset.id, fieldPath: "image" }).returning({ id: mediaReferences.id })
+      return { assetId: asset.id, versionId: version.id, referenceId: reference.id }
+    })
+    const url = `http://localhost:3000/api/admin/staging-media?id=${created.versionId}`
+    const request = (origin: string) => new Request(url, { method: "DELETE", headers: { origin } })
+    try {
+      expect((await DELETE(request("https://invalid.example"))).status).toBe(403)
+      expect((await DELETE(request("http://localhost:3000"))).status).toBe(409)
+      expect(await db.select({ id: mediaVersions.id }).from(mediaVersions).where(eq(mediaVersions.id, created.versionId))).toHaveLength(1)
+      await db.delete(mediaReferences).where(eq(mediaReferences.id, created.referenceId))
+      await db.update(mediaVersions).set({ status: "ready" }).where(eq(mediaVersions.id, created.versionId))
+      expect((await DELETE(request("http://localhost:3000"))).status).toBe(409)
+      await db.update(mediaVersions).set({ status: "uploading" }).where(eq(mediaVersions.id, created.versionId))
+      expect((await DELETE(request("http://localhost:3000"))).status).toBe(200)
+      expect((await DELETE(request("http://localhost:3000"))).status).toBe(200)
+      expect(await db.select({ id: mediaAssets.id }).from(mediaAssets).where(eq(mediaAssets.id, created.assetId))).toHaveLength(0)
+      expect(await db.select({ id: mediaVersions.id }).from(mediaVersions).where(eq(mediaVersions.id, created.versionId))).toHaveLength(0)
+      expect(await db.select({ index: mediaChunks.chunkIndex }).from(mediaChunks).where(eq(mediaChunks.versionId, created.versionId))).toHaveLength(0)
+    } finally {
+      await db.delete(mediaReferences).where(eq(mediaReferences.id, created.referenceId))
+      await db.delete(mediaChunks).where(eq(mediaChunks.versionId, created.versionId))
+      await db.delete(mediaVersions).where(eq(mediaVersions.id, created.versionId))
+      await db.delete(mediaAssets).where(eq(mediaAssets.id, created.assetId))
+    }
+  }, 60000)
+
   it.each([["mp4", "video/mp4"], ["webm", "video/webm"]])("stores and reads a private %s test video in chunks", async (extension, mime) => {
     const { getStagingMediaDb } = await import("./db/staging-media")
     const { GET, HEAD } = await import("@/app/api/admin/staging-media/file/route")

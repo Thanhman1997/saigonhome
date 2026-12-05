@@ -2,7 +2,7 @@ import { and, count, desc, eq, gt, sum } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { isAdminAuthenticated } from "@/lib/admin-auth"
 import { getStagingMediaDb, stagingMediaEnabled } from "@/lib/db/staging-media"
-import { mediaAssets, mediaChunks, mediaVersions } from "@/lib/db/media-storage-schema"
+import { mediaAssets, mediaChunks, mediaReferences, mediaVersions } from "@/lib/db/media-storage-schema"
 import { assembleStagingImage, STAGING_CHUNK_LIMIT, STAGING_IMAGE_LIMIT, validateStagingImage } from "@/lib/staging-media-validation"
 
 export const runtime = "nodejs"
@@ -100,6 +100,34 @@ export async function PUT(request: Request) {
     if (outcome !== "ok") return NextResponse.json({ error: `Upload ${outcome}` }, { status: outcome === "conflict" ? 409 : 400 })
     return NextResponse.json({ ok: true })
   } catch { return NextResponse.json({ error: "Chunk upload failed" }, { status: 503 }) }
+}
+
+export async function DELETE(request: Request) {
+  const denied = await authorize(request)
+  if (denied) return denied
+  const id = new URL(request.url).searchParams.get("id") ?? ""
+  if (!uuid.test(id)) return NextResponse.json({ error: "Invalid upload" }, { status: 400 })
+  try {
+    const db = await getStagingMediaDb()
+    const outcome = await db.transaction(async (tx) => {
+      const [version] = await tx.select().from(mediaVersions).where(eq(mediaVersions.id, id)).for("update")
+      if (!version) return "missing"
+      if (version.status !== "uploading" || version.visibility !== "private") return "protected"
+      const [asset] = await tx.select().from(mediaAssets).where(eq(mediaAssets.id, version.assetId)).for("update")
+      if (!asset || asset.visibility !== "private" || asset.currentVersionId !== null) return "protected"
+      const [versions] = await tx.select({ value: count() }).from(mediaVersions).where(eq(mediaVersions.assetId, asset.id))
+      const [references] = await tx.select({ value: count() }).from(mediaReferences).where(eq(mediaReferences.assetId, asset.id))
+      if (versions.value !== 1 || references.value !== 0) return "protected"
+      await tx.delete(mediaChunks).where(eq(mediaChunks.versionId, id))
+      await tx.delete(mediaVersions).where(eq(mediaVersions.id, id))
+      await tx.delete(mediaAssets).where(eq(mediaAssets.id, asset.id))
+      return "cancelled"
+    })
+    if (outcome === "protected") return NextResponse.json({ error: "This upload cannot be cancelled" }, { status: 409 })
+    return NextResponse.json({ ok: true })
+  } catch {
+    return NextResponse.json({ error: "Unable to cancel upload" }, { status: 503 })
+  }
 }
 
 export async function PATCH(request: Request) {

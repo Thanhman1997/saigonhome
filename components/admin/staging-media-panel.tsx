@@ -37,10 +37,12 @@ export function StagingMediaPanel() {
       return
     }
     setProgress("Checking image…")
+    let sessionId: string | null = null
     try {
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
       const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
       const session = await send(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, type: file.type, sha256 }) })
+      sessionId = session.id
       const total = Math.ceil(file.size / CHUNK_SIZE)
       for (let index = 0; index < total; index++) {
         setProgress(`Uploading ${index + 1} of ${total}…`)
@@ -48,10 +50,23 @@ export function StagingMediaPanel() {
       }
       setProgress("Validating image…")
       await send(`${ENDPOINT}?id=${encodeURIComponent(session.id)}`, { method: "PATCH" })
+      sessionId = null
       await mutate()
       setMessage("Image saved to staging. It is private and is not used by the live site.")
-    } catch (cause) { setMessage(cause instanceof Error ? cause.message : "Upload failed") }
-    finally { setProgress(null) }
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "Upload failed"
+      if (sessionId) {
+        try {
+          await send(`${ENDPOINT}?id=${encodeURIComponent(sessionId)}`, { method: "DELETE" })
+          setMessage(`${reason}. The incomplete upload was removed from staging.`)
+        } catch {
+          setMessage(`${reason}. The upload could not be cancelled; refresh the list to check whether it completed.`)
+          await mutate()
+        }
+      } else {
+        setMessage(reason)
+      }
+    } finally { setProgress(null) }
   }
 
   return (
