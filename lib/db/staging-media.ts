@@ -16,10 +16,11 @@ async function connectStaging() {
   const source = process.env.DATABASE_URL ?? process.env.POSTGRES_URL
   if (!source) throw new Error("Database configuration missing")
   const url = new URL(source)
-  if (!url.hostname.startsWith(`${PRODUCTION_HOST}.`) && !url.hostname.startsWith(`${PRODUCTION_HOST}-pooler.`)) {
+  if (url.hostname.startsWith(`${PRODUCTION_HOST}.`) || url.hostname.startsWith(`${PRODUCTION_HOST}-pooler.`)) {
+    url.hostname = STAGING_HOST
+  } else if (url.hostname !== STAGING_HOST) {
     throw new Error("Unexpected database configuration; staging access disabled")
   }
-  url.hostname = STAGING_HOST
   url.searchParams.set("sslmode", "verify-full")
   const pool = new Pool({ connectionString: url.toString(), max: 2, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000 })
   try {
