@@ -48,43 +48,52 @@ export function StagingMediaPanel() {
     }
   }
 
-  async function upload(file: File) {
+  async function uploadFiles(selected: File[]) {
+    if (!selected.length || progress) return
     setMessage(null)
-    if (!file.size || file.size > LIMIT || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
-      setMessage("Choose a JPEG, PNG, WebP or non-animated GIF up to 8 MB.")
-      return
-    }
-    setProgress("Checking image…")
-    let sessionId: string | null = null
-    try {
-      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
-      const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-      const session = await send(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, type: file.type, sha256 }) })
-      sessionId = session.id
-      const total = Math.ceil(file.size / CHUNK_SIZE)
-      for (let index = 0; index < total; index++) {
-        setProgress(`Uploading ${index + 1} of ${total}…`)
-        await send(`${ENDPOINT}?id=${encodeURIComponent(session.id)}&index=${index}`, { method: "PUT", body: file.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE) })
+    setProgress("Preparing images…")
+    const failures: string[] = []
+    let completed = 0
+    for (const [fileIndex, file] of selected.entries()) {
+      if (!file.size || file.size > LIMIT || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+        failures.push(`${file.name}: choose a JPEG, PNG, WebP or non-animated GIF up to 8 MB`)
+        continue
       }
-      setProgress("Validating image…")
-      await send(`${ENDPOINT}?id=${encodeURIComponent(session.id)}`, { method: "PATCH" })
-      sessionId = null
-      await mutate()
-      setMessage("Image saved to staging. It is private and is not used by the live site.")
-    } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : "Upload failed"
-      if (sessionId) {
-        try {
-          await send(`${ENDPOINT}?id=${encodeURIComponent(sessionId)}`, { method: "DELETE" })
-          setMessage(`${reason}. The incomplete upload was removed from staging.`)
-        } catch {
-          setMessage(`${reason}. The upload could not be cancelled; refresh the list to check whether it completed.`)
-          await mutate()
+      let sessionId: string | null = null
+      try {
+        setProgress(`Checking image ${fileIndex + 1} of ${selected.length}…`)
+        const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
+        const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
+        const session = await send(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, type: file.type, sha256 }) })
+        sessionId = session.id
+        const total = Math.ceil(file.size / CHUNK_SIZE)
+        for (let index = 0; index < total; index++) {
+          setProgress(`Image ${fileIndex + 1} of ${selected.length}: uploading ${index + 1} of ${total}…`)
+          await send(`${ENDPOINT}?id=${encodeURIComponent(session.id)}&index=${index}`, { method: "PUT", body: file.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE) })
         }
-      } else {
-        setMessage(reason)
+        setProgress(`Validating image ${fileIndex + 1} of ${selected.length}…`)
+        await send(`${ENDPOINT}?id=${encodeURIComponent(session.id)}`, { method: "PATCH" })
+        sessionId = null
+        completed++
+      } catch (cause) {
+        let reason = cause instanceof Error ? cause.message : "Upload failed"
+        if (sessionId) {
+          try {
+            await send(`${ENDPOINT}?id=${encodeURIComponent(sessionId)}`, { method: "DELETE" })
+          } catch {
+            reason += "; the incomplete upload could not be cancelled, so refresh to check its status"
+          }
+        }
+        failures.push(`${file.name}: ${reason}`)
       }
-    } finally { setProgress(null) }
+    }
+    try {
+      await mutate()
+    } catch {
+      failures.push("Could not refresh the image list; refresh the page to check the results")
+    }
+    setMessage(`${completed} of ${selected.length} images saved to private staging. ${failures.join(". ")}`)
+    setProgress(null)
   }
 
   return (
@@ -95,8 +104,8 @@ export function StagingMediaPanel() {
         <p className="text-sm leading-relaxed text-muted-foreground">Private test images are stored in the isolated Neon staging branch. Existing media and the live website are unchanged. Video uploads are disabled until performance testing is complete.</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <input ref={input} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose a staging image" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void upload(file) }} />
-        <Button type="button" disabled={Boolean(progress)} onClick={() => input.current?.click()}>{progress ? <Loader2 className="animate-spin" /> : <Upload />} {progress ?? "Upload test image"}</Button>
+        <input ref={input} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple disabled={Boolean(progress)} aria-label="Choose staging images" onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void uploadFiles(files) }} />
+        <Button type="button" disabled={Boolean(progress)} onClick={() => input.current?.click()}>{progress ? <Loader2 className="animate-spin" /> : <Upload />} {progress ?? "Upload test images"}</Button>
         <span className="text-sm text-muted-foreground">JPEG, PNG, WebP or still GIF · max 8 MB</span>
       </div>
       {message && <p role="status" className="text-sm text-foreground">{message}</p>}
