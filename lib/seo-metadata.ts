@@ -5,6 +5,10 @@ import { getCanonicalSiteUrl } from "@/lib/site-url"
 
 export const SEO_CONTENT_LAST_MODIFIED = new Date("2026-12-01T00:00:00.000Z")
 
+export function serializeJsonLd(value: object): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c")
+}
+
 export const openGraphLocales: Record<Locale, string> = {
   en: "en_US",
   vi: "vi_VN",

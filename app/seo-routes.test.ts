@@ -11,12 +11,27 @@ vi.mock("@/lib/data", () => ({
 
 import robots from "./robots"
 import sitemap from "./sitemap"
-import { getLanguageAlternates } from "@/lib/seo-metadata"
+import { getLanguageAlternates, serializeJsonLd } from "@/lib/seo-metadata"
 import nextConfig from "../next.config.mjs"
 
 afterEach(() => vi.unstubAllEnvs())
 
 describe("SEO routes", () => {
+  it("allows crawlers to load Next.js resources", () => {
+    const rules = robots().rules
+    expect(Array.isArray(rules)).toBe(false)
+    if (Array.isArray(rules)) throw new Error("Expected one robots rule")
+    expect(rules.disallow).not.toContain("/_next/")
+    expect(rules.allow).toBe("/")
+  })
+
+  it("safely serializes structured data containing HTML", () => {
+    const value = { name: "</script><script>alert(1)</script>" }
+    const serialized = serializeJsonLd(value)
+    expect(serialized).not.toContain("<")
+    expect(JSON.parse(serialized)).toEqual(value)
+  })
+
   it.each(["production", "preview"])("uses the canonical domain for robots and all sitemap alternates in %s", async (environment) => {
     vi.stubEnv("VERCEL_ENV", environment)
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://lotus-wellness.vercel.app")

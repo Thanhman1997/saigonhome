@@ -15,7 +15,7 @@ import { GoogleAnalytics } from "@/components/google-analytics"
 import { LanguageProvider } from "@/lib/i18n/language-provider"
 import { getLayoutSiteData } from "@/lib/data"
 import { getCanonicalSiteUrl } from "@/lib/site-url"
-import { getLanguageAlternates } from "@/lib/seo-metadata"
+import { getLanguageAlternates, serializeJsonLd } from "@/lib/seo-metadata"
 import { buildDesignTokenCss, DESIGN_PRESETS, FONT_OPTIONS } from "@/lib/design-tokens"
 import "@fontsource-variable/noto-sans-kr"
 import "@fontsource-variable/noto-serif-kr"
@@ -139,7 +139,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       >
         <style id="design-tokens" dangerouslySetInnerHTML={{ __html: designTokenCss }} />
         <style id="section-styles" dangerouslySetInnerHTML={{ __html: sectionStyleCss }} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd([
           { "@context": "https://schema.org", "@type": "WebSite", name: "Lotus Wellness", url: siteUrl, inLanguage: ["en", "vi", "ko"] },
           {
           "@context": "https://schema.org",
