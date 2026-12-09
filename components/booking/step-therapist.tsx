@@ -49,7 +49,8 @@ export function StepTherapist({ onNext, onBack }: { onNext: () => void; onBack: 
                   src={therapist.photoUrl || "/images/therapist-placeholder.png"}
                   alt=""
                   fill
-                  className="object-cover"
+                  sizes="44px"
+                  className="object-cover object-top"
                 />
               </span>
               <span className="flex flex-col">

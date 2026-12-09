@@ -45,10 +45,7 @@ function ServiceCardImage({ image, fallback, alt, icon }: { image: string | null
   return (
     <div className="relative mb-2 aspect-video overflow-hidden rounded-[0.9rem] bg-secondary">
       {displayImage ? (
-        <>
-          <Image src={displayImage} alt="" fill loading="lazy" aria-hidden="true" onError={() => handleImageError(displayImage)} className="scale-110 object-cover blur-md opacity-60" sizes="(min-width: 1024px) 20vw, (min-width: 640px) 45vw, 92vw" />
-          <Image src={displayImage} alt={alt} fill loading="lazy" onError={() => handleImageError(displayImage)} className="z-10 object-contain" sizes="(min-width: 1024px) 20vw, (min-width: 640px) 45vw, 92vw" />
-        </>
+        <Image src={displayImage} alt={alt} fill loading="lazy" onError={() => handleImageError(displayImage)} className="object-cover" sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw" />
       ) : <span className="absolute inset-0 grid place-items-center text-4xl" aria-hidden="true">{icon}</span>}
     </div>
   )
