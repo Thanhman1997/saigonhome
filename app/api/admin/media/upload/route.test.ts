@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
-import { POST } from "./route"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { DELETE, PATCH, POST, PUT } from "./route"
 import { isAdminAuthenticated } from "@/lib/admin-auth"
 import { db } from "@/lib/db"
 import { WEBSITE_VIDEO_LIMIT } from "@/lib/website-video"
@@ -14,6 +14,57 @@ function request(size: number) {
     body: JSON.stringify({ name: "video.mp4", type: "video/mp4", size, sha256: "a".repeat(64) }),
   })
 }
+
+afterEach(() => vi.unstubAllEnvs())
+
+describe("website media upload origins", () => {
+  const branchOrigin = "https://saigon-home-git-end-to-end-testing.vercel.app"
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("VERCEL_ENV", "preview")
+    vi.stubEnv("VERCEL_URL", "saigon-home-deployment.vercel.app")
+    vi.stubEnv("VERCEL_BRANCH_URL", "saigon-home-git-end-to-end-testing.vercel.app")
+    vi.mocked(isAdminAuthenticated).mockResolvedValue(true)
+    vi.mocked(db.transaction).mockRejectedValue(new Error("test database unavailable"))
+  })
+
+  function uploadRequest(method: string, origin: string | null, type = "image/png") {
+    const headers = new Headers({ "content-type": "application/json" })
+    if (origin) headers.set("origin", origin)
+    return new Request(`${branchOrigin}/api/admin/media/upload`, {
+      method,
+      headers,
+      ...(method === "POST" ? { body: JSON.stringify({ name: "file", type, size: 1024, sha256: "a".repeat(64) }) } : {}),
+    })
+  }
+
+  it.each(["image/png", "video/mp4"])("accepts the branch origin for %s uploads", async (type) => {
+    expect((await POST(uploadRequest("POST", branchOrigin, type))).status).toBe(503)
+    expect(db.transaction).toHaveBeenCalled()
+  })
+
+  it.each([["PUT", PUT], ["PATCH", PATCH], ["DELETE", DELETE]] as const)("accepts the branch origin for %s upload requests", async (method, handler) => {
+    expect((await handler(uploadRequest(method, branchOrigin))).status).toBe(400)
+  })
+
+  it.each(["https://attacker.vercel.app", "https://saigon-home-git-end-to-end-testing.vercel.app.attacker.com", null])("rejects untrusted or missing origin %s", async (origin) => {
+    expect((await POST(uploadRequest("POST", origin))).status).toBe(403)
+    expect(db.transaction).not.toHaveBeenCalled()
+  })
+
+  it("does not trust the branch origin in production", async () => {
+    vi.stubEnv("VERCEL_ENV", "production")
+    expect((await POST(uploadRequest("POST", branchOrigin))).status).toBe(403)
+  })
+
+  it("requires an admin session even for the trusted branch", async () => {
+    vi.mocked(isAdminAuthenticated).mockResolvedValue(false)
+    expect((await POST(uploadRequest("POST", branchOrigin))).status).toBe(401)
+    expect(db.transaction).not.toHaveBeenCalled()
+  })
+})
 
 describe("website video upload limits", () => {
   beforeEach(() => {

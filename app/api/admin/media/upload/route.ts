@@ -18,7 +18,7 @@ async function authorize(request: Request) {
   try {
     const origin = new URL(request.headers.get("origin") ?? "").origin
     const configured = [process.env.NEXT_PUBLIC_SITE_URL, process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.PREVIEW_SITE_URL]
-    if (process.env.VERCEL_ENV !== "production") configured.push(process.env.V0_RUNTIME_URL, process.env.V0_DEV_APP_URL, process.env.V0_BUILD_URL, process.env.V0_SANDBOX_URL)
+    if (process.env.VERCEL_ENV !== "production") configured.push(process.env.VERCEL_BRANCH_URL, process.env.V0_RUNTIME_URL, process.env.V0_DEV_APP_URL, process.env.V0_BUILD_URL, process.env.V0_SANDBOX_URL)
     const trusted = configured.filter((value): value is string => Boolean(value)).map((value) => {
       try { return new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).origin } catch { return "" }
     })
