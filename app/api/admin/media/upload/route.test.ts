@@ -54,9 +54,17 @@ describe("website media upload origins", () => {
     expect(db.transaction).not.toHaveBeenCalled()
   })
 
-  it("does not trust the branch origin in production", async () => {
+  it("does not trust the branch or preview origin in production", async () => {
     vi.stubEnv("VERCEL_ENV", "production")
+    vi.stubEnv("PREVIEW_SITE_URL", branchOrigin)
     expect((await POST(uploadRequest("POST", branchOrigin))).status).toBe(403)
+  })
+
+  it("accepts the configured production origin", async () => {
+    vi.stubEnv("VERCEL_ENV", "production")
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://lotuswellness.app")
+    expect((await POST(uploadRequest("POST", "https://lotuswellness.app"))).status).toBe(503)
+    expect(db.transaction).toHaveBeenCalled()
   })
 
   it("requires an admin session even for the trusted branch", async () => {

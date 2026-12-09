@@ -1,6 +1,7 @@
 import { and, count, eq, gt, lt, sum } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { isAdminAuthenticated } from "@/lib/admin-auth"
+import { isTrustedAdminUploadOrigin } from "@/lib/admin-upload-origin"
 import { db } from "@/lib/db"
 import { mediaAssets, mediaChunks, mediaReferences, mediaVersions, websiteMediaUploads } from "@/lib/db/media-storage-schema"
 import { assembleStagingImage, STAGING_CHUNK_LIMIT, STAGING_IMAGE_LIMIT, validateStagingImage } from "@/lib/staging-media-validation"
@@ -15,17 +16,7 @@ const SESSION_MS = 60 * 60 * 1000
 
 async function authorize(request: Request) {
   if (!(await isAdminAuthenticated())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  try {
-    const origin = new URL(request.headers.get("origin") ?? "").origin
-    const configured = [process.env.NEXT_PUBLIC_SITE_URL, process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.PREVIEW_SITE_URL]
-    if (process.env.VERCEL_ENV !== "production") configured.push(process.env.VERCEL_BRANCH_URL, process.env.V0_RUNTIME_URL, process.env.V0_DEV_APP_URL, process.env.V0_BUILD_URL, process.env.V0_SANDBOX_URL)
-    const trusted = configured.filter((value): value is string => Boolean(value)).map((value) => {
-      try { return new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).origin } catch { return "" }
-    })
-    const requestUrl = new URL(request.url)
-    const local = process.env.NODE_ENV !== "production" && requestUrl.hostname === "localhost" && requestUrl.origin === origin
-    if (!trusted.includes(origin) && !local) throw new Error()
-  } catch { return NextResponse.json({ error: "Invalid request origin" }, { status: 403 }) }
+  if (!isTrustedAdminUploadOrigin(request)) return NextResponse.json({ error: "Invalid request origin" }, { status: 403 })
   return null
 }
 
