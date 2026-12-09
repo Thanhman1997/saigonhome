@@ -106,7 +106,7 @@ export function ExperienceVideo({ video }: { video?: { videoUrl: string; thumbna
                 onError={handlePlaybackError}
                 onEnded={() => setStarted(false)}
               >
-                <source src={video.videoUrl} type={video.videoUrl.endsWith(".webm") ? "video/webm" : "video/mp4"} />
+                <source src={video.videoUrl} />
               </video>
             ) : null}
             {!started ? (

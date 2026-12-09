@@ -5,8 +5,8 @@ export const STAGING_VIDEO_LIMIT = 8 * 1024 * 1024
 const MAX_VIDEO_PIXELS = 4096 * 2160
 const MAX_DURATION_SECONDS = 300
 
-export async function probeStagingVideo(bytes: Buffer, declaredMime: string) {
-  if (bytes.length < 1 || bytes.length > STAGING_VIDEO_LIMIT) throw new Error("Invalid video size")
+export async function probeStagingVideo(bytes: Buffer, declaredMime: string, limit = STAGING_VIDEO_LIMIT) {
+  if (bytes.length < 1 || bytes.length > limit) throw new Error("Invalid video size")
   const kind = detectMediaKind(bytes)
   if (!((kind === "mp4" && declaredMime === "video/mp4") || (kind === "webm" && declaredMime === "video/webm"))) {
     throw new Error("Video type does not match its content")

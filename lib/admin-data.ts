@@ -21,6 +21,7 @@ import {
 import { and, asc, count, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm"
 import { pendingChangeRequest } from "@/lib/booking-change-request"
 import { getYouTubeVideoId } from "@/lib/youtube"
+import { getWebsiteVideoId } from "@/lib/website-video"
 
 const activeBookingStatuses = ["pending", "confirmed"] as const
 
@@ -147,7 +148,7 @@ export async function getExperienceVideoAdmin() {
   if (!value) return null
   try {
     const parsed = JSON.parse(value) as { videoUrl?: string; thumbnailUrl?: string | null; aspectRatio?: number }
-    if (!getYouTubeVideoId(parsed.videoUrl)) return null
+    if (!getYouTubeVideoId(parsed.videoUrl) && !getWebsiteVideoId(parsed.videoUrl)) return null
     return { videoUrl: parsed.videoUrl!, thumbnailUrl: parsed.thumbnailUrl ?? null, aspectRatio: parsed.aspectRatio ?? 16 / 9 }
   } catch {
     return null

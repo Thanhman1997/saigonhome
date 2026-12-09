@@ -20,6 +20,7 @@ import {
 import { and, asc, eq, desc, sql } from "drizzle-orm"
 import { unstable_cache } from "next/cache"
 import { DEFAULT_EXPERIENCE_VIDEO_URL, getYouTubeVideoId } from "@/lib/youtube"
+import { getWebsiteVideoId } from "@/lib/website-video"
 
 export const LAYOUT_DATA_TAG = "site-layout"
 
@@ -63,7 +64,7 @@ export async function getLatestVideoMedia() {
   if (value) {
     try {
       const parsed = JSON.parse(value) as { videoUrl?: string; thumbnailUrl?: string; aspectRatio?: number }
-      if (getYouTubeVideoId(parsed.videoUrl)) {
+      if (getYouTubeVideoId(parsed.videoUrl) || getWebsiteVideoId(parsed.videoUrl)) {
         return { videoUrl: parsed.videoUrl!, thumbnailUrl: parsed.thumbnailUrl ?? null, aspectRatio: parsed.aspectRatio ?? 16 / 9 }
       }
     } catch {

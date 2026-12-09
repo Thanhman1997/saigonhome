@@ -13,6 +13,8 @@ const contentSecurityPolicy = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  serverExternalPackages: ["mediainfo.js"],
+  outputFileTracingIncludes: { "/api/admin/media/upload": ["./node_modules/mediainfo.js/dist/MediaInfoModule.wasm"] },
   images: {
     unoptimized: true,
     localPatterns: [{ pathname: "/images/**", search: "" }, { pathname: "/api/media" }],

@@ -9,21 +9,23 @@ import { Input } from "@/components/ui/input"
 import { ImageUpload } from "@/components/admin/image-upload"
 import { clearExperienceVideo, saveExperienceVideo } from "@/app/actions/media"
 import { DEFAULT_EXPERIENCE_VIDEO_URL, getYouTubeEmbedUrl, getYouTubeVideoId } from "@/lib/youtube"
+import { uploadMedia } from "@/lib/upload-media"
+import { getWebsiteVideoId, WEBSITE_VIDEO_LIMIT } from "@/lib/website-video"
 
 type Current = { videoUrl: string; thumbnailUrl: string | null; aspectRatio: number } | null
 
 export function ExperienceVideoManager({ current }: { current: Current }) {
   const router = useRouter()
   const currentVideoUrl = current?.videoUrl ?? ""
-  const hasSavedYouTubeVideo = Boolean(getYouTubeVideoId(currentVideoUrl))
-  const savedVideoUrl = hasSavedYouTubeVideo ? currentVideoUrl : DEFAULT_EXPERIENCE_VIDEO_URL
+  const hasSavedVideo = Boolean(getYouTubeVideoId(currentVideoUrl) || getWebsiteVideoId(currentVideoUrl))
+  const savedVideoUrl = hasSavedVideo ? currentVideoUrl : DEFAULT_EXPERIENCE_VIDEO_URL
   const savedThumbnailUrl = current?.thumbnailUrl ?? null
   const [videoUrl, setVideoUrl] = useState(savedVideoUrl)
   const [publishedVideoUrl, setPublishedVideoUrl] = useState(savedVideoUrl)
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(savedThumbnailUrl)
   const [publishedThumbnailUrl, setPublishedThumbnailUrl] = useState<string | null>(savedThumbnailUrl)
-  const [hasExplicitSelection, setHasExplicitSelection] = useState(hasSavedYouTubeVideo)
-  const [busy, setBusy] = useState<null | "save" | "clear">(null)
+  const [hasExplicitSelection, setHasExplicitSelection] = useState(hasSavedVideo)
+  const [busy, setBusy] = useState<null | "save" | "clear" | "upload">(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -33,8 +35,8 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
 
   async function save() {
     const normalizedUrl = videoUrl.trim()
-    if (!getYouTubeVideoId(normalizedUrl)) {
-      setError("Enter a valid YouTube video link.")
+    if (!getYouTubeVideoId(normalizedUrl) && !getWebsiteVideoId(normalizedUrl)) {
+      setError("Upload a video or enter a valid YouTube link.")
       return
     }
 
@@ -51,6 +53,25 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
       router.refresh()
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the YouTube link.")
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function uploadVideo(file: File) {
+    if (!(["video/mp4", "video/webm"].includes(file.type)) || file.size < 1 || file.size > WEBSITE_VIDEO_LIMIT) {
+      setError("Choose an MP4 or WebM video up to 64 MB.")
+      return
+    }
+    setError(null)
+    setNotice(null)
+    setBusy("upload")
+    try {
+      const url = await uploadMedia(file)
+      setVideoUrl(url)
+      setNotice("Video uploaded to the database. Select Save video settings to publish it.")
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not upload the video.")
     } finally {
       setBusy(null)
     }
@@ -81,9 +102,9 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
       <section className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:p-6" aria-labelledby="publish-video-title">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-1">
-            <h2 id="publish-video-title" className="text-lg font-semibold text-foreground">Publish a YouTube video</h2>
+            <h2 id="publish-video-title" className="text-lg font-semibold text-foreground">Publish a video</h2>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Paste a public or unlisted YouTube link. Customers can play it directly on the homepage without storing the video in Blob.
+              Upload an MP4 or WebM video to the project database, or paste a public or unlisted YouTube link.
             </p>
           </div>
           <p className="flex shrink-0 items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground" role="status">
@@ -93,8 +114,17 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
         </div>
 
         <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="homepage-video-file">Upload video</FieldLabel>
+            <Input id="homepage-video-file" type="file" accept="video/mp4,video/webm" disabled={busy !== null} onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ""
+              if (file) void uploadVideo(file)
+            }} />
+            <FieldDescription>{busy === "upload" ? "Uploading video to the database…" : "MP4 or WebM, up to 64 MB. A 1 minute 25 second video is supported if it fits this limit."}</FieldDescription>
+          </Field>
           <Field data-invalid={Boolean(error)}>
-            <FieldLabel htmlFor="homepage-youtube-url">YouTube video link</FieldLabel>
+            <FieldLabel htmlFor="homepage-youtube-url">YouTube link or uploaded video</FieldLabel>
             <Input
               id="homepage-youtube-url"
               type="url"
@@ -107,7 +137,7 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
                 setNotice(null)
               }}
             />
-            <FieldDescription>Use a Public or Unlisted YouTube link. Private videos cannot be embedded for customers.</FieldDescription>
+            <FieldDescription>Uploaded videos use a database link. YouTube videos must be Public or Unlisted.</FieldDescription>
             {error && <FieldError>{error}</FieldError>}
           </Field>
         </FieldGroup>
@@ -152,9 +182,11 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
               allowFullScreen
             />
           </div>
+        ) : getWebsiteVideoId(videoUrl) ? (
+          <video src={videoUrl} controls preload="metadata" className="mx-auto aspect-video w-full max-w-4xl rounded-lg bg-foreground" aria-label="Uploaded video preview" />
         ) : (
           <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 p-6 text-center">
-            <p className="font-medium text-foreground">Enter a valid YouTube link to preview the video.</p>
+            <p className="font-medium text-foreground">Upload a video or enter a valid YouTube link to preview it.</p>
           </div>
         )}
         <div className="flex flex-wrap gap-2">

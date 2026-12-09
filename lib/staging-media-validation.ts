@@ -16,8 +16,8 @@ const imageFormats = {
 type ImageFormat = keyof typeof imageFormats
 export type StagingChunk = { index: number; data: Buffer }
 
-export function assembleStagingImage(chunks: StagingChunk[], expectedSize: number, expectedSha256: string): Buffer {
-  if (!Number.isSafeInteger(expectedSize) || expectedSize < 1 || expectedSize > STAGING_IMAGE_LIMIT || !/^[a-f0-9]{64}$/.test(expectedSha256)) {
+export function assembleStagingImage(chunks: StagingChunk[], expectedSize: number, expectedSha256: string, limit = STAGING_IMAGE_LIMIT): Buffer {
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 1 || expectedSize > limit || !/^[a-f0-9]{64}$/.test(expectedSha256)) {
     throw new Error("Invalid image size or checksum")
   }
   const expectedChunks = Math.ceil(expectedSize / STAGING_CHUNK_LIMIT)

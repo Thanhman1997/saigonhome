@@ -4,10 +4,12 @@ import { isAdminAuthenticated } from "@/lib/admin-auth"
 import { db } from "@/lib/db"
 import { mediaAssets, mediaChunks, mediaReferences, mediaVersions, websiteMediaUploads } from "@/lib/db/media-storage-schema"
 import { assembleStagingImage, STAGING_CHUNK_LIMIT, STAGING_IMAGE_LIMIT, validateStagingImage } from "@/lib/staging-media-validation"
+import { probeStagingVideo } from "@/lib/staging-video-probe"
+import { WEBSITE_VIDEO_LIMIT } from "@/lib/website-video"
 
 export const runtime = "nodejs"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"])
+const MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"])
 const STORAGE_LIMIT = 256 * 1024 * 1024
 const SESSION_MS = 60 * 60 * 1000
 
@@ -47,7 +49,7 @@ export async function POST(request: Request) {
   if (denied) return denied
   let data: Record<string, unknown>
   try { data = JSON.parse((await readBody(request, 4096)).toString("utf8")) } catch { return NextResponse.json({ error: "Invalid request" }, { status: 400 }) }
-  if (!data || typeof data.name !== "string" || !data.name.trim() || data.name.length > 255 || typeof data.type !== "string" || !MIME_TYPES.has(data.type) || typeof data.size !== "number" || !Number.isSafeInteger(data.size) || data.size < 1 || data.size > STAGING_IMAGE_LIMIT || typeof data.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(data.sha256)) {
+  if (!data || typeof data.name !== "string" || !data.name.trim() || data.name.length > 255 || typeof data.type !== "string" || !MIME_TYPES.has(data.type) || typeof data.size !== "number" || !Number.isSafeInteger(data.size) || data.size < 1 || data.size > (data.type.startsWith("video/") ? WEBSITE_VIDEO_LIMIT : STAGING_IMAGE_LIMIT) || typeof data.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(data.sha256)) {
     return NextResponse.json({ error: "Invalid image details" }, { status: 400 })
   }
   const { name, type, size, sha256 } = data as { name: string; type: string; size: number; sha256: string }
@@ -90,7 +92,7 @@ export async function PUT(request: Request) {
   const rawIndex = url.searchParams.get("index") ?? ""
   if (!UUID.test(id) || !/^(0|[1-9]\d*)$/.test(rawIndex)) return NextResponse.json({ error: "Invalid upload" }, { status: 400 })
   const index = Number(rawIndex)
-  if (!Number.isSafeInteger(index) || index >= Math.ceil(STAGING_IMAGE_LIMIT / STAGING_CHUNK_LIMIT)) return NextResponse.json({ error: "Invalid chunk" }, { status: 400 })
+  if (!Number.isSafeInteger(index) || index >= Math.ceil(WEBSITE_VIDEO_LIMIT / STAGING_CHUNK_LIMIT)) return NextResponse.json({ error: "Invalid chunk" }, { status: 400 })
   let bytes: Buffer
   try { bytes = await readBody(request, STAGING_CHUNK_LIMIT) } catch { return NextResponse.json({ error: "Invalid chunk" }, { status: 400 }) }
   try {
@@ -123,17 +125,18 @@ export async function PATCH(request: Request) {
       if (!upload) throw new Error("Invalid upload")
       const [version] = await tx.select().from(mediaVersions).where(eq(mediaVersions.id, id)).for("update")
       if (!version) throw new Error("Invalid upload")
-      if (version.status === "ready" && version.visibility === "public") return { id }
+      const isVideo = version.mimeType === "video/mp4" || version.mimeType === "video/webm"
+      if (version.status === "ready" && version.visibility === "public") return { id, isVideo }
       if (version.visibility !== "private" || version.status !== "uploading" || !version.expiresAt || version.expiresAt <= new Date()) throw new Error("Upload expired")
       const chunks = await tx.select({ index: mediaChunks.chunkIndex, data: mediaChunks.data }).from(mediaChunks).where(eq(mediaChunks.versionId, id)).orderBy(mediaChunks.chunkIndex)
-      const bytes = assembleStagingImage(chunks, version.byteSize, version.sha256)
-      const image = await validateStagingImage(bytes, version.mimeType)
-      await tx.update(mediaVersions).set({ status: "ready", visibility: "public", width: image.width, height: image.height, expiresAt: null }).where(eq(mediaVersions.id, id))
+      const bytes = assembleStagingImage(chunks, version.byteSize, version.sha256, isVideo ? WEBSITE_VIDEO_LIMIT : STAGING_IMAGE_LIMIT)
+      const metadata = isVideo ? await probeStagingVideo(bytes, version.mimeType, WEBSITE_VIDEO_LIMIT) : await validateStagingImage(bytes, version.mimeType)
+      await tx.update(mediaVersions).set({ status: "ready", visibility: "public", width: metadata.width, height: metadata.height, durationMs: "durationMs" in metadata ? metadata.durationMs : null, expiresAt: null }).where(eq(mediaVersions.id, id))
       await tx.update(mediaAssets).set({ currentVersionId: id, visibility: "public", updatedAt: new Date() }).where(eq(mediaAssets.id, version.assetId))
-      return { id }
+      return { id, isVideo }
     })
-    return NextResponse.json({ ...result, url: `/api/image?id=${result.id}` })
-  } catch { return NextResponse.json({ error: "Image validation failed or upload expired" }, { status: 400 }) }
+    return NextResponse.json({ ...result, url: `/api/${result.isVideo ? "video" : "image"}?id=${result.id}` })
+  } catch { return NextResponse.json({ error: "Media validation failed or upload expired" }, { status: 400 }) }
 }
 
 export async function DELETE(request: Request) {

@@ -11,7 +11,7 @@ export default async function AdminVideoPage() {
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Video management</h1>
         <p className="text-sm text-muted-foreground">
-          Publish a YouTube video and choose the thumbnail visitors see before playback on the homepage.
+          Upload a video to the project database or publish a YouTube video, and choose its homepage thumbnail.
         </p>
       </div>
       <ExperienceVideoManager current={current} />

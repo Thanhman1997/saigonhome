@@ -1,4 +1,4 @@
-import { upload } from "@vercel/blob/client"
+import { WEBSITE_VIDEO_LIMIT } from "@/lib/website-video"
 
 const CHUNK_SIZE = 1024 * 1024
 const IMAGE_LIMIT = 8 * CHUNK_SIZE
@@ -13,12 +13,10 @@ async function send(url: string, init: RequestInit) {
 }
 
 export async function uploadMedia(file: File): Promise<string> {
-  if (file.type === "video/mp4" || file.type === "video/webm") {
-    const safeName = file.name.replace(/[^\w.\-]+/g, "-")
-    const blob = await upload(`lotus-wellness/${Date.now()}-${safeName}`, file, { access: "private", handleUploadUrl: "/api/admin/upload/client", contentType: file.type, multipart: file.size > 20 * 1024 * 1024 })
-    return `/api/media?pathname=${encodeURIComponent(blob.pathname)}`
+  const isVideo = file.type === "video/mp4" || file.type === "video/webm"
+  if (!file.size || (isVideo ? file.size > WEBSITE_VIDEO_LIMIT : !IMAGE_TYPES.has(file.type) || file.size > IMAGE_LIMIT)) {
+    throw new Error(isVideo ? "Choose a video up to 64 MB" : "Choose a JPEG, PNG, WebP or still GIF up to 8 MB")
   }
-  if (!IMAGE_TYPES.has(file.type) || !file.size || file.size > IMAGE_LIMIT) throw new Error("Choose a JPEG, PNG, WebP or still GIF up to 8 MB")
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
   let id: string | null = null
