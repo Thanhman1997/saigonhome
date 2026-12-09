@@ -147,8 +147,8 @@ function resolvePageKey(segments: string[]) {
 }
 
 function getLocalizedServiceText(service: NonNullable<Awaited<ReturnType<typeof getServiceBySlug>>>, locale: Locale) {
-  const name = locale === "vi" ? service.nameVi : locale === "ko" ? service.nameKo : service.nameEn
-  const description = locale === "vi" ? service.descVi : locale === "ko" ? service.descKo : service.descEn
+  const name = locale === "vi" ? service.nameVi || service.nameEn : locale === "ko" ? service.nameKo || service.nameEn : service.nameEn
+  const description = locale === "vi" ? service.descVi || service.descEn : locale === "ko" ? service.descKo || service.descEn : service.descEn
   const additions = {
     en: "Book this professional mobile massage at your hotel, apartment, or home in Ho Chi Minh City.",
     vi: "Đặt liệu trình massage chuyên nghiệp này tại nhà, căn hộ hoặc khách sạn ở TP.HCM.",

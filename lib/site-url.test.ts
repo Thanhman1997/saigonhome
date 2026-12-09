@@ -90,6 +90,14 @@ describe("getSiteUrl", () => {
     expect(getSiteUrl()).toBe("https://lotuswellness.app")
   })
 
+  it.each(["https://lotus-wellness.vercel.app", "https://unexpected.example", ""]) ("always uses the canonical production domain when configured URL is %s", (configuredUrl) => {
+    vi.stubEnv("VERCEL_ENV", "production")
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", configuredUrl)
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "lotus-wellness.vercel.app")
+
+    expect(getSiteUrl()).toBe("https://lotuswellness.app")
+  })
+
   it("uses the configured URL outside Vercel", () => {
     vi.stubEnv("VERCEL_ENV", "")
     vi.stubEnv("VERCEL_URL", "")

@@ -12,6 +12,7 @@ function parseUrl(value: string) {
 }
 
 export function getSiteUrl(): string {
+  if (process.env.VERCEL_ENV === "production") return FALLBACK_SITE_URL
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim()
   const production = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
   const previewDeployment = process.env.VERCEL_ENV === "preview" ? process.env.VERCEL_URL?.trim() : undefined

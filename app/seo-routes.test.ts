@@ -42,6 +42,7 @@ describe("SEO routes", () => {
     expect(entries).toHaveLength(21)
     for (const entry of entries) {
       expect(entry.url).toMatch(/^https:\/\/lotuswellness\.app(?:\/|$)/)
+      expect(entry.lastModified).toBeUndefined()
       expect(Object.values(entry.alternates?.languages ?? {})).toHaveLength(4)
       for (const alternate of Object.values(entry.alternates?.languages ?? {})) {
         expect(alternate).toMatch(/^https:\/\/lotuswellness\.app(?:\/|$)/)

@@ -3,8 +3,6 @@ import type { Locale } from "@/lib/i18n/dictionary"
 import { localizePath, stripLocalePrefix } from "@/lib/i18n/routes"
 import { getCanonicalSiteUrl } from "@/lib/site-url"
 
-export const SEO_CONTENT_LAST_MODIFIED = new Date("2026-12-01T00:00:00.000Z")
-
 export function serializeJsonLd(value: object): string {
   return JSON.stringify(value).replace(/</g, "\\u003c")
 }
