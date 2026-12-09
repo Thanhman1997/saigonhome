@@ -1,4 +1,4 @@
-export const WEBSITE_VIDEO_LIMIT = 64 * 1024 * 1024
+export const WEBSITE_VIDEO_LIMIT = 150 * 1024 * 1024
 
 export function getWebsiteVideoId(value: unknown): string | null {
   if (typeof value !== "string") return null

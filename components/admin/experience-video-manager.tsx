@@ -60,7 +60,7 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
 
   async function uploadVideo(file: File) {
     if (!(["video/mp4", "video/webm"].includes(file.type)) || file.size < 1 || file.size > WEBSITE_VIDEO_LIMIT) {
-      setError("Choose an MP4 or WebM video up to 64 MB.")
+      setError(`Choose an MP4 or WebM video up to ${WEBSITE_VIDEO_LIMIT / (1024 * 1024)} MB.`)
       return
     }
     setError(null)
@@ -121,7 +121,7 @@ export function ExperienceVideoManager({ current }: { current: Current }) {
               event.currentTarget.value = ""
               if (file) void uploadVideo(file)
             }} />
-            <FieldDescription>{busy === "upload" ? "Uploading video to the database…" : "MP4 or WebM, up to 64 MB. A 1 minute 25 second video is supported if it fits this limit."}</FieldDescription>
+            <FieldDescription>{busy === "upload" ? "Uploading video to the database…" : `MP4 or WebM, up to ${WEBSITE_VIDEO_LIMIT / (1024 * 1024)} MB and 5 minutes.`}</FieldDescription>
           </Field>
           <Field data-invalid={Boolean(error)}>
             <FieldLabel htmlFor="homepage-youtube-url">YouTube link or uploaded video</FieldLabel>

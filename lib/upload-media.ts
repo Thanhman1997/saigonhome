@@ -15,7 +15,7 @@ async function send(url: string, init: RequestInit) {
 export async function uploadMedia(file: File): Promise<string> {
   const isVideo = file.type === "video/mp4" || file.type === "video/webm"
   if (!file.size || (isVideo ? file.size > WEBSITE_VIDEO_LIMIT : !IMAGE_TYPES.has(file.type) || file.size > IMAGE_LIMIT)) {
-    throw new Error(isVideo ? "Choose a video up to 64 MB" : "Choose a JPEG, PNG, WebP or still GIF up to 8 MB")
+    throw new Error(isVideo ? `Choose a video up to ${WEBSITE_VIDEO_LIMIT / (1024 * 1024)} MB` : "Choose a JPEG, PNG, WebP or still GIF up to 8 MB")
   }
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
