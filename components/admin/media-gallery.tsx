@@ -9,7 +9,6 @@ import { uploadMedia } from "@/lib/upload-media"
 
 export type MediaFile = {
   url: string
-  blobUrl: string
   pathname: string
   size: number
   uploadedAt: string
@@ -149,17 +148,17 @@ export function MediaGallery({ files }: { files: MediaFile[] }) {
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <p className="text-sm text-muted-foreground">Deleting existing media is temporarily disabled while the storage migration is being prepared.</p>
+      <p className="text-sm text-muted-foreground">Deleting images is disabled to protect images currently used on the website.</p>
 
       <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        To choose the video shown on the homepage, open{" "}
+        Videos continue to use Blob storage. To choose the video shown on the homepage, open{" "}
         <Link href="/admin/video" className="font-medium text-foreground underline underline-offset-4">Experience video</Link>.
       </p>
 
       {files.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-16 text-center">
           <ImagePlus className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">No media uploaded yet. Use Upload image or Upload video to add files.</p>
+          <p className="text-sm text-muted-foreground">No images uploaded yet. Use Upload image to add files to the database library.</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

@@ -50,6 +50,11 @@ export const mediaChunks = pgTable("media_chunks", {
   check("media_chunks_data_check", sql`octet_length(${table.data}) BETWEEN 1 AND 1048576`),
 ])
 
+export const websiteMediaUploads = pgTable("website_media_uploads", {
+  versionId: uuid("version_id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const mediaReferences = pgTable("media_references", {
   id: uuid("id").primaryKey().defaultRandom(),
   assetId: uuid("asset_id").notNull().references(() => mediaAssets.id),
