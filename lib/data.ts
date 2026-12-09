@@ -21,6 +21,12 @@ import { and, asc, eq, desc, sql } from "drizzle-orm"
 import { unstable_cache } from "next/cache"
 import { DEFAULT_EXPERIENCE_VIDEO_URL, getYouTubeVideoId } from "@/lib/youtube"
 import { getWebsiteVideoId } from "@/lib/website-video"
+import { BOOKING_CONTENT_KEY, parseBookingPageContent } from "@/lib/booking-page-content"
+
+export async function getBookingPageContent() {
+  const [row] = await db.select({ valueEn: siteContent.valueEn, valueVi: siteContent.valueVi, valueKo: siteContent.valueKo }).from(siteContent).where(eq(siteContent.key, BOOKING_CONTENT_KEY)).limit(1)
+  return parseBookingPageContent(row)
+}
 
 export const LAYOUT_DATA_TAG = "site-layout"
 

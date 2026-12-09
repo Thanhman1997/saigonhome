@@ -5,6 +5,7 @@ const pages = [
   { name: "Videos", description: "Upload and publish the featured experience video.", href: "/admin/video" },
   { name: "Section styles", description: "Edit section typography, custom sizes, colors, and alignment.", href: "/admin/content" },
   { name: "Homepage hero", description: "Kicker, title, subtitle, CTA, and hero image.", href: "/admin/hero" },
+  { name: "Booking page", description: "Booking page text and image in three languages.", href: "/admin/booking-content" },
   { name: "About section", description: "Story, values, and supporting image.", href: "/admin/about" },
   { name: "Services", description: "Localized service names, descriptions, images, prices, and durations.", href: "/admin/services" },
   { name: "Therapists", description: "Profiles, biographies, availability, and photos.", href: "/admin/therapists" },
