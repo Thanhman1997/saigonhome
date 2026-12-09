@@ -17,7 +17,7 @@ const nextConfig = {
   outputFileTracingIncludes: { "/api/admin/media/upload": ["./node_modules/mediainfo.js/dist/MediaInfoModule.wasm"] },
   images: {
     unoptimized: true,
-    localPatterns: [{ pathname: "/images/**", search: "" }, { pathname: "/api/media" }],
+    localPatterns: [{ pathname: "/images/**", search: "" }, { pathname: "/api/media" }, { pathname: "/api/image" }],
     remotePatterns: [{ protocol: "https", hostname: "hebbkx1anhila5yf.public.blob.vercel-storage.com" }],
     formats: ["image/avif", "image/webp"],
   },

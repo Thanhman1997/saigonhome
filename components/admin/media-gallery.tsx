@@ -151,7 +151,7 @@ export function MediaGallery({ files }: { files: MediaFile[] }) {
       <p className="text-sm text-muted-foreground">Deleting images is disabled to protect images currently used on the website.</p>
 
       <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        Videos continue to use Blob storage. To choose the video shown on the homepage, open{" "}
+        New videos are stored in the project database; older Blob-backed videos remain available. To choose the homepage video, open{" "}
         <Link href="/admin/video" className="font-medium text-foreground underline underline-offset-4">Experience video</Link>.
       </p>
 
