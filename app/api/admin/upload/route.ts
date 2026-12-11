@@ -1,11 +1,15 @@
 import { put } from "@vercel/blob"
 import { type NextRequest, NextResponse } from "next/server"
 import { isAdminAuthenticated as isAdmin } from "@/lib/admin-auth"
+import { isTrustedAdminUploadOrigin } from "@/lib/admin-upload-origin"
 import { MEDIA_HEADER_BYTES, mediaMatchesDeclaredType } from "@/lib/media-signature"
 
 export async function POST(request: NextRequest) {
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+  if (!isTrustedAdminUploadOrigin(request)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 })
   }
 
   try {

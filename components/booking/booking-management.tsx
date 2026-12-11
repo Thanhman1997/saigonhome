@@ -6,6 +6,7 @@ import Link from "next/link"
 import { changeManagedBooking, readManagedBooking, readManagedBookingSlots } from "@/app/actions/booking-management"
 import { useLanguage } from "@/lib/i18n/language-provider"
 import { bookingManagementTitles, formatBookingDate, formatBookingTime, type Locale } from "@/lib/booking-management-locale"
+import { localizePath } from "@/lib/i18n/routes"
 
 const detailsCopy = {
   en: { customer: "Guest", therapist: "Therapist", unassigned: "To be assigned" },
@@ -142,11 +143,11 @@ export function BookingManagement({ linkLocale }: { linkLocale?: Locale }) {
     }
   }
 
-  const contact = <Link href="/#contact" className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">{t.contact}</Link>
+  const contact = <Link href={localizePath("/#contact", locale)} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">{t.contact}</Link>
   return (
     <main lang={locale} className="min-h-screen bg-background px-5 py-10 text-foreground sm:py-16">
       <div className="mx-auto max-w-2xl">
-        <a href="/booking" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={16} aria-hidden="true" />{t.back}</a>
+        <a href={localizePath("/booking", locale)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={16} aria-hidden="true" />{t.back}</a>
         <section className="mt-4 rounded-2xl border border-border bg-card p-6 text-card-foreground sm:p-8">
           <div className="flex items-center justify-between gap-4"><CalendarDays className="text-primary" aria-hidden="true" /><LockKeyhole size={18} className="text-muted-foreground" aria-hidden="true" /></div>
           <h1 className="mt-4 text-balance font-serif text-4xl! font-semibold">{bookingManagementTitles[locale]}</h1>

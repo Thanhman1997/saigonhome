@@ -6,11 +6,15 @@ import { BookingProvider } from "@/lib/booking-context"
 import { getAvailableTherapists, getBookingSettings, getContactInfo, getServicesWithDurations, getServicesContent } from "@/lib/data"
 import type { Metadata } from "next"
 import { getNavigationSettings } from "@/lib/admin-data"
+import { getLanguageAlternates } from "@/lib/seo-metadata"
+import { getCanonicalSiteUrl } from "@/lib/site-url"
 
 export const metadata: Metadata = {
   title: "Mobile Massage Services in Ho Chi Minh City",
-  description: "Explore professional mobile massage services delivered to your home or hotel in Ho Chi Minh City.",
-  alternates: { canonical: "/services" },
+  description: "Explore massage treatments delivered to hotels, apartments, and homes across Ho Chi Minh City, with transparent durations and prices.",
+  keywords: ["massage services Ho Chi Minh City", "mobile massage services HCMC", "hotel massage Saigon", "in-room massage Vietnam"],
+  alternates: getLanguageAlternates("/services", "en"),
+  openGraph: { title: "Mobile Massage Services in Ho Chi Minh City | Lotus Wellness", description: "Explore massage treatments delivered to hotels, apartments, and homes across Ho Chi Minh City, with transparent durations and prices.", url: `${getCanonicalSiteUrl()}/services`, type: "website", locale: "en_US", images: [{ url: "/images/spa-hero.png", width: 1024, height: 1024, alt: "Lotus Wellness mobile massage services in Ho Chi Minh City" }] },
 }
 
 export const dynamic = "force-dynamic"

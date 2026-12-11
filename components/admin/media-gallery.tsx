@@ -1,16 +1,14 @@
 "use client"
 
-import { useEffect, useRef, useState, useTransition } from "react"
+import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { Check, Copy, ImagePlus, Loader2, Trash2, Upload } from "lucide-react"
+import { Check, Copy, ImagePlus, Loader2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { deleteMediaFile } from "@/app/actions/media"
 import { uploadMedia } from "@/lib/upload-media"
 
 export type MediaFile = {
   url: string
-  blobUrl: string
   pathname: string
   size: number
   uploadedAt: string
@@ -52,9 +50,6 @@ function CopyButton({ url }: { url: string }) {
 }
 
 function MediaCard({ file }: { file: MediaFile }) {
-  const [isPending, startTransition] = useTransition()
-  const [confirming, setConfirming] = useState(false)
-
   return (
     <div className="group flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
       <div className="relative aspect-square overflow-hidden rounded-md bg-muted">
@@ -65,21 +60,7 @@ function MediaCard({ file }: { file: MediaFile }) {
         )}
         <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <CopyButton url={file.url} />
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="flex size-7 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm"
-            title="Delete"
-          >
-            <Trash2 className="size-3.5" />
-            <span className="sr-only">Delete</span>
-          </button>
         </div>
-        {isPending && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/70">
-            <Loader2 className="size-5 animate-spin text-foreground" />
-          </div>
-        )}
       </div>
       <div className="flex flex-col gap-0.5 px-0.5">
         <p className="truncate text-xs text-foreground" title={file.pathname}>
@@ -87,38 +68,6 @@ function MediaCard({ file }: { file: MediaFile }) {
         </p>
         <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
       </div>
-      {confirming && (
-        <div className="flex flex-col gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2">
-          <p className="text-xs text-foreground">Delete this file permanently?</p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              className="h-7 flex-1 text-xs"
-              disabled={isPending}
-              onClick={() => {
-                startTransition(async () => {
-                  await deleteMediaFile(file.blobUrl)
-                  setConfirming(false)
-                })
-              }}
-            >
-              Delete
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 flex-1 text-xs"
-              disabled={isPending}
-              onClick={() => setConfirming(false)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -199,15 +148,17 @@ export function MediaGallery({ files }: { files: MediaFile[] }) {
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
+      <p className="text-sm text-muted-foreground">Deleting images is disabled to protect images currently used on the website.</p>
+
       <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        To choose the video shown on the homepage, open{" "}
+        New videos are stored in the project database; older Blob-backed videos remain available. To choose the homepage video, open{" "}
         <Link href="/admin/video" className="font-medium text-foreground underline underline-offset-4">Experience video</Link>.
       </p>
 
       {files.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-16 text-center">
           <ImagePlus className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">No media uploaded yet. Use Upload image or Upload video to add files.</p>
+          <p className="text-sm text-muted-foreground">No images uploaded yet. Use Upload image to add files to the database library.</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

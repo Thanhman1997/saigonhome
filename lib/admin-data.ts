@@ -18,39 +18,24 @@ import {
   questions,
   navigationSettings,
 } from "@/lib/db/schema"
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm"
 import { pendingChangeRequest } from "@/lib/booking-change-request"
+import { getYouTubeVideoId } from "@/lib/youtube"
+import { getWebsiteVideoId } from "@/lib/website-video"
 
 const activeBookingStatuses = ["pending", "confirmed"] as const
 
-export async function getDashboardOverview(today: string) {
-  const [[todayRow], [pendingBookingsRow], [pendingQuestionsRow], [pendingReviewsRow], activeBookings, todayAppointments] = await Promise.all([
-    db.select({ total: count() }).from(bookings).where(and(eq(bookings.date, today), inArray(bookings.status, activeBookingStatuses))),
-    db.select({ total: count() }).from(bookings).where(eq(bookings.status, "pending")),
+export async function getDashboardOverview() {
+  const [[pendingQuestionsRow], [pendingReviewsRow], activeBookings] = await Promise.all([
     db.select({ total: count() }).from(questions).where(eq(questions.status, "pending")),
     db.select({ total: count() }).from(reviews).where(eq(reviews.approved, false)),
     db.select({ status: bookings.status, activity: bookings.activity }).from(bookings).where(inArray(bookings.status, activeBookingStatuses)),
-    db.select({
-      id: bookings.id,
-      reference: bookings.reference,
-      customerName: bookings.customerName,
-      time: bookings.time,
-      status: bookings.status,
-      serviceName: services.nameEn,
-    }).from(bookings)
-      .leftJoin(services, eq(bookings.serviceId, services.id))
-      .where(and(eq(bookings.date, today), inArray(bookings.status, activeBookingStatuses)))
-      .orderBy(asc(bookings.time))
-      .limit(6),
   ])
 
   return {
-    todayBookings: todayRow?.total ?? 0,
-    pendingBookings: pendingBookingsRow?.total ?? 0,
     pendingQuestions: pendingQuestionsRow?.total ?? 0,
     pendingReviews: pendingReviewsRow?.total ?? 0,
     pendingChangeRequests: activeBookings.filter((booking) => pendingChangeRequest(booking.activity) !== null).length,
-    todayAppointments,
   }
 }
 
@@ -68,6 +53,54 @@ export async function getAllBookingsWithRelations() {
     service: serviceById.get(booking.serviceId) ?? null,
     therapist: booking.therapistId ? (therapistById.get(booking.therapistId) ?? null) : null,
   }))
+}
+
+export async function getAdminBookingOverviewData() {
+  const rows = await db.select({
+    id: bookings.id,
+    reference: bookings.reference,
+    status: bookings.status,
+    customerName: bookings.customerName,
+    phone: bookings.phone,
+    email: bookings.email,
+    date: bookings.date,
+    time: bookings.time,
+    startAt: bookings.startAt,
+    endAt: bookings.endAt,
+    serviceId: bookings.serviceId,
+    serviceName: services.nameVi,
+    therapistId: bookings.therapistId,
+    therapistCode: therapists.code,
+    durationMinutes: bookings.durationMinutes,
+    guests: bookings.guests,
+    totalVnd: bookings.totalVnd,
+    paymentMethod: bookings.paymentMethod,
+    paymentStatus: bookings.paymentStatus,
+    accessTokenRevokedAt: bookings.accessTokenRevokedAt,
+    createdAt: bookings.createdAt,
+    activity: bookings.activity,
+  }).from(bookings)
+    .leftJoin(services, eq(bookings.serviceId, services.id))
+    .leftJoin(therapists, eq(bookings.therapistId, therapists.id))
+    .orderBy(desc(bookings.startAt), desc(bookings.createdAt))
+
+  return rows.map(({ activity, ...booking }) => ({
+    ...booking,
+    rejectedAt: [...activity].reverse().find((event) => event.kind === "rejected")?.at ?? null,
+  }))
+}
+
+export type AdminBookingOverviewBooking = Awaited<ReturnType<typeof getAdminBookingOverviewData>>[number]
+
+export async function getAdminBookingCalendarData(startDate: string, endDate: string) {
+  return db.select({ date: bookings.date, total: count() }).from(bookings)
+    .where(and(
+      gte(bookings.date, startDate),
+      lte(bookings.date, endDate),
+      ne(bookings.status, "cancelled"),
+    ))
+    .groupBy(bookings.date)
+    .orderBy(asc(bookings.date))
 }
 
 export async function getAllReviewsWithRelations() {
@@ -113,7 +146,13 @@ export async function getExperienceVideoAdmin() {
   const rows = await db.select().from(siteContent).where(eq(siteContent.key, "experience_video")).limit(1)
   const value = rows[0]?.valueEn
   if (!value) return null
-  try { return JSON.parse(value) as { videoUrl: string; thumbnailUrl: string | null; aspectRatio: number } } catch { return null }
+  try {
+    const parsed = JSON.parse(value) as { videoUrl?: string; thumbnailUrl?: string | null; aspectRatio?: number }
+    if (!getYouTubeVideoId(parsed.videoUrl) && !getWebsiteVideoId(parsed.videoUrl)) return null
+    return { videoUrl: parsed.videoUrl!, thumbnailUrl: parsed.thumbnailUrl ?? null, aspectRatio: parsed.aspectRatio ?? 16 / 9 }
+  } catch {
+    return null
+  }
 }
 
 export async function getAllTherapistsAdmin() {

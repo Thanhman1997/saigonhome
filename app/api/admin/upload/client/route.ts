@@ -1,6 +1,7 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client"
 import { NextResponse } from "next/server"
 import { isAdminAuthenticated as isAdmin } from "@/lib/admin-auth"
+import { isTrustedAdminUploadOrigin } from "@/lib/admin-upload-origin"
 
 const UPLOAD_PREFIX = "lotus-wellness/"
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"]
@@ -11,6 +12,9 @@ const MAX_VIDEO_BYTES = 150 * 1024 * 1024
 export async function POST(request: Request) {
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+  if (!isTrustedAdminUploadOrigin(request)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 })
   }
 
   try {

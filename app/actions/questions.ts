@@ -5,10 +5,10 @@ import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { after } from "next/server"
 import { clientIpFromHeaders } from "@/lib/client-ip"
-import { and, eq, lt, sql } from "drizzle-orm"
+import { and, eq, inArray, lt, sql } from "drizzle-orm"
 import { sendTransactionalEmail } from "@/lib/transactional-email"
 import { db } from "@/lib/db"
-import { contactSubmissionRateLimits, questions } from "@/lib/db/schema"
+import { contactSubmissionRateLimits, kakaoNotifications, questions } from "@/lib/db/schema"
 import { enqueueQuestionKakaoNotification } from "@/lib/kakao-notifications"
 import { sendAdminPushNotification } from "@/lib/admin-web-push"
 import { assertAdmin } from "@/lib/admin-auth"
@@ -145,6 +145,7 @@ export async function replyToQuestion(questionId: number, reply: string): Promis
   const emailSent = await deliverReplyEmail(updated, trimmedReply)
 
   revalidatePath("/admin/questions")
+  revalidatePath("/admin/dashboard")
   return { success: true, emailSent }
 }
 
@@ -161,7 +162,81 @@ export async function resendQuestionReplyEmail(questionId: number): Promise<Repl
 
   const emailSent = await deliverReplyEmail(existing, existing.reply)
   revalidatePath("/admin/questions")
+  revalidatePath("/admin/dashboard")
   return { success: true, emailSent }
+}
+
+export type DeleteAnsweredQuestionsResult =
+  | { success: true; deleted: number }
+  | { success: false; error: string }
+
+export async function deleteAnsweredQuestions(questionIds: number[]): Promise<DeleteAnsweredQuestionsResult> {
+  try {
+    await assertAdmin()
+  } catch {
+    return { success: false, error: "Unauthorized" }
+  }
+
+  if (!Array.isArray(questionIds) || questionIds.length === 0 || questionIds.length > 500 || questionIds.some((id) => !Number.isSafeInteger(id) || id < 1 || id > 2147483647)) {
+    return { success: false, error: "Invalid question selection" }
+  }
+
+  try {
+    const ids = [...new Set(questionIds)]
+    const deleted = await db.transaction(async (tx) => {
+      const answered = await tx.select({ id: questions.id })
+        .from(questions)
+        .where(and(eq(questions.status, "answered"), inArray(questions.id, ids)))
+        .for("update")
+      const answeredIds = answered.map((question) => question.id)
+      if (answeredIds.length === 0) return 0
+
+      await tx.delete(kakaoNotifications).where(inArray(kakaoNotifications.questionId, answeredIds))
+      const removed = await tx.delete(questions)
+        .where(and(eq(questions.status, "answered"), inArray(questions.id, answeredIds)))
+        .returning({ id: questions.id })
+      return removed.length
+    })
+
+    revalidatePath("/admin/questions")
+    revalidatePath("/admin/dashboard")
+    return { success: true, deleted }
+  } catch (error) {
+    console.error("[v0] Failed to delete selected answered questions:", error)
+    return { success: false, error: "Could not delete the selected answered questions." }
+  }
+}
+
+export async function deleteAllAnsweredQuestions(): Promise<DeleteAnsweredQuestionsResult> {
+  try {
+    await assertAdmin()
+  } catch {
+    return { success: false, error: "Unauthorized" }
+  }
+
+  try {
+    const deleted = await db.transaction(async (tx) => {
+      const answered = await tx.select({ id: questions.id })
+        .from(questions)
+        .where(eq(questions.status, "answered"))
+        .for("update")
+      const answeredIds = answered.map((question) => question.id)
+      if (answeredIds.length === 0) return 0
+
+      await tx.delete(kakaoNotifications).where(inArray(kakaoNotifications.questionId, answeredIds))
+      const removed = await tx.delete(questions)
+        .where(and(eq(questions.status, "answered"), inArray(questions.id, answeredIds)))
+        .returning({ id: questions.id })
+      return removed.length
+    })
+
+    revalidatePath("/admin/questions")
+    revalidatePath("/admin/dashboard")
+    return { success: true, deleted }
+  } catch (error) {
+    console.error("[v0] Failed to delete all answered questions:", error)
+    return { success: false, error: "Could not delete answered questions." }
+  }
 }
 
 async function sendAdminNewQuestionNotification(details: { name: string; phone: string; email: string; question: string }) {
@@ -173,6 +248,7 @@ async function sendAdminNewQuestionNotification(details: { name: string; phone: 
   try {
     await sendTransactionalEmail({
       to: adminEmail,
+      replyTo: details.email,
       subject: `New question from ${details.name.replace(/[\r\n]+/g, " ").slice(0, 80)}`,
       html: `
         <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto;">

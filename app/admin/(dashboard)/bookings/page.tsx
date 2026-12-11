@@ -48,7 +48,7 @@ export default async function AdminBookingsPage() {
           </TableHeader>
           <TableBody role="rowgroup" className="grid gap-3 [&_tr:last-child]:border @min-[58rem]:table-row-group @min-[58rem]:[&_tr:last-child]:border-0">
             {bookings.map((booking) => (
-              <TableRow key={booking.id} role="row" className="grid grid-cols-2 items-start gap-4 rounded-lg border border-border bg-card p-4 @min-[40rem]:grid-cols-4 @min-[58rem]:table-row @min-[58rem]:rounded-none @min-[58rem]:border-x-0 @min-[58rem]:border-t-0 @min-[58rem]:bg-transparent @min-[58rem]:p-0">
+              <TableRow id={`booking-${booking.id}`} key={booking.id} role="row" className="scroll-mt-24 grid grid-cols-2 items-start gap-4 rounded-lg border border-border bg-card p-4 @min-[40rem]:grid-cols-4 @min-[58rem]:table-row @min-[58rem]:rounded-none @min-[58rem]:border-x-0 @min-[58rem]:border-t-0 @min-[58rem]:bg-transparent @min-[58rem]:p-0">
                 <BookingField label="Reference"><span className="font-mono">{booking.reference}</span></BookingField>
                 <BookingField label="Customer">
                   <div className="flex flex-col">

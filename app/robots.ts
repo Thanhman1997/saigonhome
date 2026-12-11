@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next"
-import { getSiteUrl } from "@/lib/site-url"
+import { getCanonicalSiteUrl } from "@/lib/site-url"
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl = getSiteUrl()
+  const siteUrl = getCanonicalSiteUrl()
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin/", "/payment/", "/api/", "/_next/", "/.well-known/"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin/", "/payment/", "/api/", "/.well-known/"] },
     sitemap: `${siteUrl}/sitemap.xml`,
   }
 }

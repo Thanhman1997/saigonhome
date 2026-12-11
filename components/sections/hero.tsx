@@ -14,6 +14,7 @@ export function HeroSection({ hero }: { hero: Hero }) {
   const { t, locale } = useLanguage()
   const { openBooking } = useBooking()
   const [imageRatio, setImageRatio] = useState<number | null>(null)
+  const [failedImage, setFailedImage] = useState<string | null>(null)
   const content = hero ?? {
     imageUrl: "/images/spa-hero.png", visible: true,
     kickerEn: t.hero.kicker, kickerKo: t.hero.kicker, kickerVi: t.hero.kicker,
@@ -23,11 +24,12 @@ export function HeroSection({ hero }: { hero: Hero }) {
     ctaEn: t.hero.cta, ctaKo: t.hero.cta, ctaVi: t.hero.cta,
   }
   const localized = (en: string, ko: string, vi: string) => pickLocalized({ en, ko, vi }, locale)
+  const isFallbackImage = failedImage === content.imageUrl
 
   return (
     <section id="top" className="overflow-hidden bg-card text-foreground">
       <div className="mx-auto grid max-w-[88rem] gap-8 px-6 sm:px-8 lg:px-16 xl:px-20">
-        <div className="relative -mx-6 w-[calc(100%+3rem)] overflow-hidden bg-card sm:-mx-8 sm:w-[calc(100%+4rem)] lg:-mx-16 lg:w-[calc(100%+8rem)] xl:-mx-20 xl:w-[calc(100%+10rem)]" style={{ aspectRatio: imageRatio ?? "1280 / 655" }}><Image src={content.imageUrl} alt="Lotus Wellness mobile massage in a private home" fill priority sizes="(min-width: 1408px) 88rem, 100vw" onLoad={(event) => { const image = event.currentTarget; if (image.naturalWidth && image.naturalHeight) setImageRatio(image.naturalWidth / image.naturalHeight) }} className="object-contain object-center saturate-110" /></div>
+        <div className="relative -mx-6 w-[calc(100%+3rem)] overflow-hidden bg-card sm:-mx-8 sm:w-[calc(100%+4rem)] lg:-mx-16 lg:w-[calc(100%+8rem)] xl:-mx-20 xl:w-[calc(100%+10rem)]" style={{ aspectRatio: isFallbackImage ? "1280 / 655" : imageRatio ?? "1280 / 655" }}><Image src={isFallbackImage ? "/images/spa-hero.png" : content.imageUrl} alt="Lotus Wellness mobile massage in a private home" fill priority sizes="(min-width: 1408px) 88rem, 100vw" onError={() => { setImageRatio(null); setFailedImage(content.imageUrl) }} onLoad={(event) => { const image = event.currentTarget; if (!isFallbackImage && image.naturalWidth && image.naturalHeight) setImageRatio(image.naturalWidth / image.naturalHeight) }} className={`${isFallbackImage ? "object-cover" : "object-contain"} object-center saturate-110`} /></div>
         <div className="@container flex w-full max-w-4xl flex-col justify-center py-8 sm:py-10 lg:py-12">
           {content.visible && <>
             <div className={`reveal-up mb-7 flex w-fit max-w-full items-center gap-3 whitespace-nowrap font-sans text-[clamp(0.625rem,2.8cqi,1.125rem)] font-medium tracking-[0.08em] text-accent ${locale === "ko" ? "font-korean-sans not-italic tracking-wide" : ""}`}><ShieldCheck className="size-5 shrink-0" />{localized(content.kickerEn, content.kickerKo, content.kickerVi)}</div>

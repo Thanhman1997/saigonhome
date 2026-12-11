@@ -12,10 +12,10 @@ vi.mock("@/lib/admin-auth", () => ({
 
 import { POST } from "./route"
 
-function requestWith(file: File | null) {
+function requestWith(file: File | null, origin: string | null = "http://localhost") {
   const form = new FormData()
   if (file) form.set("file", file)
-  return new Request("http://localhost/api/admin/upload", { method: "POST", body: form })
+  return new Request("http://localhost/api/admin/upload", { method: "POST", body: form, headers: origin ? { origin } : {} })
 }
 
 describe("admin upload integration contract", () => {
@@ -25,6 +25,12 @@ describe("admin upload integration contract", () => {
     cookieValue.value = "wrong-token"
     const response = await POST(requestWith(new File(["x"], "x.png", { type: "image/png" })) as never)
     expect(response.status).toBe(401)
+  })
+
+  it.each(["https://attacker.example", null])("rejects untrusted origin %s", async (origin) => {
+    const response = await POST(requestWith(new File(["x"], "x.png", { type: "image/png" }), origin) as never)
+    expect(response.status).toBe(403)
+    expect(putMock).not.toHaveBeenCalled()
   })
 
   it("rejects non-image files", async () => {
